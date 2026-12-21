@@ -101,8 +101,37 @@ fn set_position(
 
 struct FindCtx {
     target_pid: u32,
-    found: Hwnd,
-    best_area: i64,
+    visible: Option<WindowCandidate>,
+    hidden: Option<WindowCandidate>,
+}
+
+#[derive(Clone, Copy)]
+struct WindowCandidate {
+    hwnd: Hwnd,
+    area: i64,
+}
+
+impl FindCtx {
+    fn selected(&self) -> Option<(WindowCandidate, bool)> {
+        self.visible
+            .map(|candidate| (candidate, true))
+            .or_else(|| self.hidden.map(|candidate| (candidate, false)))
+    }
+}
+
+fn record_candidate(ctx: &mut FindCtx, hwnd: Hwnd, width: i32, height: i32, visible: bool) {
+    if width < 200 || height < 150 {
+        return;
+    }
+    let area = width as i64 * height as i64;
+    let best = if visible {
+        &mut ctx.visible
+    } else {
+        &mut ctx.hidden
+    };
+    if best.is_none_or(|candidate| area > candidate.area) {
+        *best = Some(WindowCandidate { hwnd, area });
+    }
 }
 
 extern "system" fn enum_find_pid(hwnd: Hwnd, lparam: isize) -> Bool {
@@ -113,22 +142,15 @@ extern "system" fn enum_find_pid(hwnd: Hwnd, lparam: isize) -> Bool {
         if pid != ctx.target_pid {
             return 1;
         }
-        if IsWindowVisible(hwnd) == 0 {
-            return 1;
-        }
         // Skip owned helper/tooltip windows.
         if GetWindow(hwnd, GW_OWNER) != 0 {
             return 1;
         }
         let mut rect = [0i32; 4];
         if GetWindowRect(hwnd, &mut rect) != 0 {
-            let w = (rect[2] - rect[0]).max(0) as i64;
-            let h = (rect[3] - rect[1]).max(0) as i64;
-            let area = w * h;
-            if w >= 200 && h >= 150 && area >= ctx.best_area {
-                ctx.best_area = area;
-                ctx.found = hwnd;
-            }
+            let w = rect[2].saturating_sub(rect[0]).max(0);
+            let h = rect[3].saturating_sub(rect[1]).max(0);
+            record_candidate(ctx, hwnd, w, h, IsWindowVisible(hwnd) != 0);
         }
         1
     }
@@ -136,21 +158,67 @@ extern "system" fn enum_find_pid(hwnd: Hwnd, lparam: isize) -> Bool {
 
 pub fn find_main_window_for_pid(pid: u32, timeout: Duration) -> Option<Hwnd> {
     let deadline = Instant::now() + timeout;
+    let mut hidden_fallback = None;
+    let mut hidden_since = None;
+    let hidden_grace = Duration::from_secs(2);
     while Instant::now() < deadline {
         let mut ctx = FindCtx {
             target_pid: pid,
-            found: 0,
-            best_area: 0,
+            visible: None,
+            hidden: None,
         };
         unsafe {
             EnumWindows(enum_find_pid, &mut ctx as *mut FindCtx as isize);
         }
-        if ctx.found != 0 {
-            return Some(ctx.found);
+        if let Some((candidate, true)) = ctx.selected() {
+            crate::host::debug(format!(
+                "native window candidate pid={pid} hwnd={} visible=true area={}",
+                candidate.hwnd, candidate.area
+            ));
+            return Some(candidate.hwnd);
         }
+
+        if let Some(candidate) = ctx.hidden {
+            if hidden_fallback
+                .is_none_or(|fallback: WindowCandidate| candidate.area > fallback.area)
+            {
+                hidden_fallback = Some(candidate);
+                hidden_since = Some(Instant::now());
+            }
+        }
+
+        if hidden_since.is_some_and(|since| since.elapsed() >= hidden_grace) {
+            if let Some(candidate) = hidden_fallback {
+                let mut candidate_pid = 0u32;
+                let is_valid = unsafe {
+                    IsWindow(candidate.hwnd) != 0
+                        && GetWindowThreadProcessId(candidate.hwnd, &mut candidate_pid) != 0
+                        && candidate_pid == pid
+                };
+                if is_valid {
+                    let visible = unsafe { IsWindowVisible(candidate.hwnd) != 0 };
+                    crate::host::debug(format!(
+                        "native window candidate pid={pid} hwnd={} visible={visible} area={} (hidden fallback)",
+                        candidate.hwnd, candidate.area
+                    ));
+                    return Some(candidate.hwnd);
+                }
+                hidden_fallback = None;
+                hidden_since = None;
+            }
+        }
+
         std::thread::sleep(Duration::from_millis(80));
     }
-    None
+    hidden_fallback.and_then(|candidate| {
+        let mut candidate_pid = 0u32;
+        let is_valid = unsafe {
+            IsWindow(candidate.hwnd) != 0
+                && GetWindowThreadProcessId(candidate.hwnd, &mut candidate_pid) != 0
+                && candidate_pid == pid
+        };
+        is_valid.then_some(candidate.hwnd)
+    })
 }
 
 pub struct NativeApp {
@@ -291,6 +359,7 @@ impl NativeApp {
                 SetFocus(hwnd);
             }
         }
+
         self.embedded = true;
         Ok(())
     }
@@ -314,6 +383,7 @@ impl NativeApp {
                     SetForegroundWindow(hwnd);
                 }
             }
+
             self.detached = true;
             return Ok(());
         }
@@ -496,6 +566,43 @@ impl NativeApp {
         }
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{record_candidate, FindCtx};
+
+    fn context() -> FindCtx {
+        FindCtx {
+            target_pid: 1,
+            visible: None,
+            hidden: None,
+        }
+    }
+
+    #[test]
+    fn picks_hidden_primary_window_over_visible_helper_window() {
+        let mut ctx = context();
+        record_candidate(&mut ctx, 10, 16, 16, true);
+        record_candidate(&mut ctx, 20, 1440, 789, false);
+
+        assert_eq!(
+            ctx.selected().map(|(candidate, _)| candidate.hwnd),
+            Some(20)
+        );
+    }
+
+    #[test]
+    fn prefers_visible_main_window_when_available() {
+        let mut ctx = context();
+        record_candidate(&mut ctx, 10, 1600, 900, false);
+        record_candidate(&mut ctx, 20, 1200, 700, true);
+
+        assert_eq!(
+            ctx.selected().map(|(candidate, _)| candidate.hwnd),
+            Some(20)
+        );
     }
 }
 

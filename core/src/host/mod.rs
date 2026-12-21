@@ -1008,19 +1008,45 @@ impl Host {
                 });
                 let proxy = self.proxy.clone();
                 let app_id = id.to_string();
-                std::thread::Builder::new()
+                let app_name = app.name.clone();
+                let finder = std::thread::Builder::new()
                     .name("hez-native-find".into())
                     .spawn(move || {
                         if let Some(hwnd) = native_win::find_main_window_for_pid(
                             pid,
                             std::time::Duration::from_secs(15),
                         ) {
-                            let _ = proxy.send_event(UserEvent::NativeReady { id: app_id, hwnd });
+                            debug(format!(
+                                "native window found for {}: pid={pid} hwnd={hwnd}",
+                                app_id
+                            ));
+                            if proxy
+                                .send_event(UserEvent::NativeReady { id: app_id, hwnd })
+                                .is_err()
+                            {
+                                debug("native-ready event loop has exited".into());
+                            }
                         } else {
-                            let _ = proxy.send_event(UserEvent::NativeExited { id: app_id });
+                            debug(format!("native window not found for {} (pid={pid})", app_id));
+                            if proxy
+                                .send_event(UserEvent::NativeExited { id: app_id })
+                                .is_err()
+                            {
+                                debug("native-exited event loop has exited".into());
+                            }
                         }
-                    })
-                    .ok();
+                    });
+                if let Err(error) = finder {
+                    let message = format!("Could not watch the {} window: {error}", app.name);
+                    debug(message.clone());
+                    self.toast(&message);
+                    self.emit(UiEvent::NativeNotice {
+                        id: id.to_string(),
+                        name: app_name,
+                        mode: "error".into(),
+                        message,
+                    });
+                }
                 self.emit_status();
             }
             Err(err) => {
@@ -1043,6 +1069,9 @@ impl Host {
     #[cfg(target_os = "windows")]
     fn on_native_ready(&mut self, id: &str, hwnd: isize) {
         let show = self.active.as_deref() == Some(id) && !self.overlay_open;
+        debug(format!(
+            "attaching native window for {id}: hwnd={hwnd} visible={show}"
+        ));
         let (x, y, w, h) = self.physical_content_rect();
         let attach_result = self.native_apps.get_mut(id).map(|native| {
             let result = native.attach_hwnd(hwnd, &self.window, x, y, w as i32, h as i32, show);
@@ -1050,6 +1079,7 @@ impl Host {
         });
         match attach_result {
             Some((_, Err(error))) => {
+                debug(format!("native window attach failed for {id}: {error}"));
                 let name = self
                     .catalog
                     .get(id)
@@ -1065,6 +1095,7 @@ impl Host {
                 });
             }
             Some((false, Ok(()))) if self.active.as_deref() == Some(id) => {
+                debug(format!("native window attached for {id}: hwnd={hwnd}"));
                 if let Some(app) = self.catalog.get(id) {
                     self.emit(UiEvent::Active {
                         id: Some(id.to_string()),
@@ -1287,11 +1318,6 @@ impl Host {
             let mut builder = builder
                 .with_default_context_menus(false)
                 .with_browser_accelerator_keys(false);
-            if let Ok(args) = std::env::var("HEZFLIX_WEBVIEW2_ARGS") {
-                if !args.trim().is_empty() {
-                    builder = builder.with_additional_browser_args(args);
-                }
-            }
             if let Some(dir) = &self.launch.extensions_dir {
                 if crate::paths::extensions_ready(dir) {
                     builder = builder
