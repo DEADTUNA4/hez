@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "url": "https://www.youtube.com/",
+      "icon": "▶",
+      "iconUrl": "icons/youtube.svg",
+      "accent": "#ff0033",
+      "lockDomain": false
+    },
+    {
+      "id": "nflix",
+      "name": "Nflix",
+      "url": "https://nflixtv.eu",
+      "fallbackUrl": "https://nflixtv.org",
+      "icon": "N",
+      "iconUrl": "icons/nflix.svg",
+      "accent": "#e50914",
+      "lockDomain": false,
+      "extraHosts": ["nflixtv.org"]
+    },
+    {
+      "id": "timstreams",
+      "name": "TimStreams",
+      "url": "https://tim-streams.com",
+      "icon": "T",
+      "iconUrl": "icons/tim-streams.svg",
+      "accent": "#0052ff",
+      "lockDomain": false
+    },
+    {
+      "id": "music",
+      "name": "Music",
+      "url": "https://music.youtube.com",
+      "icon": "♪",
+      "iconUrl": "icons/music.svg",
+      "accent": "#ff4e45",
+      "lockDomain": false
+    }
+  ]
+}

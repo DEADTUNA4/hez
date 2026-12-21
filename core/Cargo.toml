@@ -1,0 +1,23 @@
+[package]
+name = "hez-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared host, catalog, settings and filter engine for Hezflix"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+wry = { workspace = true }
+tao = { workspace = true }
+ureq = { workspace = true }
+http = "1"
+
+[build-dependencies]
+cc = "1"
+
+# Main-document load success/failure (for fallbackUrl) comes from WebView2's
+# NavigationCompleted event on Windows.
+[target.'cfg(target_os = "windows")'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"

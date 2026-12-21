@@ -1,0 +1,16 @@
+/target
+**/target
+*.pdb
+*.ilk
+*.obj
+/build
+**/build
+/dist
+**/dist
+/node_modules
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+resources/extensions/ublock-origin-lite/
+resources/extensions/*.zip

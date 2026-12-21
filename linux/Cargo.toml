@@ -1,0 +1,16 @@
+[package]
+name = "hezflix-linux"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Hezflix for Linux"
+
+# Standalone workspace so building on Linux never drags in another OS's backend.
+[workspace]
+
+[[bin]]
+name = "hezflix"
+path = "src/main.rs"
+
+[dependencies]
+hez-core = { path = "../core" }

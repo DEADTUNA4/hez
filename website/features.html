@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Features — Hez</title>
+<meta name="description" content="What Hez includes: isolated cookies, per-app volume, red-dot background apps, ad blocking, settings, and YouTube Music." />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="nav">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">H</span>
+      <span>Hez</span>
+    </a>
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a class="active" href="features.html">Features</a>
+      <a href="download.html">Download</a>
+      <a href="faq.html">FAQ</a>
+      <a class="ext" href="https://github.com/DEADTUNA4/hez" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a class="leafy" href="https://leafytoxins.web.app" target="_blank" rel="noopener noreferrer" title="External site (not part of Hez)">LeafyToxins ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="page-head">
+    <h1>Features</h1>
+    <p>Simple tools built to keep your everyday apps fast, quiet, and separated.</p>
+  </div>
+
+  <div class="grid">
+    <article class="card accent-blue">
+      <h3>Separate cookies per app</h3>
+      <p>Every web app gets its own profile folder so logins stay saved and don't leak across apps. Webviews close cleanly on exit so cookies flush properly.</p>
+    </article>
+
+    <article class="card accent-red">
+      <h3>Background dot &amp; auto-pause</h3>
+      <p>When you switch away from a running app, Hez either keeps it running with a red dot in the top-right corner or pauses its audio and video automatically. You can override this per app.</p>
+    </article>
+
+    <article class="card accent-amber">
+      <h3>Per-app volume &amp; mute</h3>
+      <p>Each app has its own volume slider and mute button in the titlebar popover and in Settings, plus a master volume slider.</p>
+    </article>
+
+    <article class="card accent-green">
+      <h3>YouTube Music (Windows)</h3>
+      <p>Music uses the official YouTube Music web app in its own isolated profile. It gets independent volume, mute, pause, and background controls just like every other Hez app.</p>
+    </article>
+
+    <article class="card accent-blue">
+      <h3>Two-layer ad blocking</h3>
+      <p>On Windows, Hez loads uBlock Origin Lite directly into WebView2 alongside a built-in C++17 hostname filter compiled from EasyList, EasyPrivacy, and uBO lists.</p>
+    </article>
+
+    <article class="card accent-red">
+      <h3>Names only, no URLs</h3>
+      <p>You won't see raw web addresses in the titlebar, Home cards, Settings, or command palette. Just app names and status labels.</p>
+    </article>
+
+    <article class="card accent-green">
+      <h3>Focused customization</h3>
+      <p>Pick from flat dark themes (Native Black, Charcoal, Slate, Navy, Forest, Burgundy), solid accent colors, compact sidebar mode, animations toggle, and per-app zoom scale.</p>
+    </article>
+
+    <article class="card accent-amber">
+      <h3>Fast keyboard switching</h3>
+      <p>Press <code>Ctrl+K</code> for Quick Jump, <code>Ctrl+,</code> for Settings, and <code>Ctrl+1</code> through <code>Ctrl+9</code> to jump straight to an app.</p>
+    </article>
+  </div>
+
+  <section class="strip">
+    <h2>Edit your own app list</h2>
+    <p style="color:var(--muted); margin-top:8px; max-width:64ch;">
+      On first launch, Hez writes an editable <code>catalog.json</code> inside your app data folder.
+      Add any site you want with a name, URL, accent color, and optional icon.
+    </p>
+    <pre class="code-block"><code>{
+  "id": "youtube",
+  "name": "YouTube",
+  "url": "https://www.youtube.com/",
+  "accent": "#ff0033",
+  "lockDomain": false
+}</code></pre>
+  </section>
+</main>
+
+<footer>
+  <div class="foot-inner">
+    <span>Hez · MIT License · YouTube Music</span>
+    <div class="foot-links">
+      <a href="index.html">Home</a>
+      <a href="download.html">Download</a>
+      <a href="faq.html">FAQ</a>
+      <a href="https://github.com/DEADTUNA4/hez" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

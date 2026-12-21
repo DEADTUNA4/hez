@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FAQ — Hez</title>
+<meta name="description" content="Common questions about Hez, cookies, ad blocking, YouTube Music, and licensing." />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="nav">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">H</span>
+      <span>Hez</span>
+    </a>
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a href="features.html">Features</a>
+      <a href="download.html">Download</a>
+      <a class="active" href="faq.html">FAQ</a>
+      <a class="ext" href="https://github.com/DEADTUNA4/hez" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a class="leafy" href="https://leafytoxins.web.app" target="_blank" rel="noopener noreferrer" title="External site (not part of Hez)">LeafyToxins ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="page-head">
+    <h1>FAQ</h1>
+    <p>Short answers to the things people usually ask.</p>
+  </div>
+
+  <div class="faq-list">
+    <details open>
+      <summary>Do my logins and cookies stay saved?</summary>
+      <p>Yes. Each web app gets its own persistent profile folder on disk (WebView2 on Windows). When you close Hez, it shuts down every webview cleanly so cookies flush to disk properly.</p>
+    </details>
+
+    <details>
+      <summary>How is Music separated from the other apps?</summary>
+      <p>Music opens the official YouTube Music website in an isolated Hez webview, so it has separate cookies, volume, mute, and background behavior from the rest of your apps.</p>
+    </details>
+
+    <details>
+      <summary>What does the red dot on the sidebar mean?</summary>
+      <p>It means that app is currently running in the background while you're looking at another app. If it pulses, media is playing. You can switch to "Pause on switch" in Settings if you'd rather Hez pause it automatically.</p>
+    </details>
+
+    <details>
+      <summary>Can I change volume per app?</summary>
+      <p>Yes. Click the speaker icon in the titlebar while an app is open, or open Settings → Apps &amp; Volume to adjust each app individually or mute it.</p>
+    </details>
+
+    <details>
+      <summary>Is Hez affiliated with YouTube, Nflix, TimStreams, or LeafyToxins?</summary>
+      <p>No. Hez is just an independent desktop shell. The LeafyToxins link in the top bar is an unrelated external site.</p>
+    </details>
+
+    <details>
+      <summary>How do the licenses work with uBlock Origin Lite?</summary>
+      <p>
+        Hez itself is MIT licensed (<a href="https://github.com/DEADTUNA4/hez" target="_blank" rel="noopener noreferrer">source on GitHub</a>).
+        uBlock Origin Lite is GPL-3.0 and is bundled unmodified as a separate extension with its license text (<code>resources/extensions/ublock-origin-lite/LICENSE.txt</code>). It is not statically linked into Hez.
+      </p>
+    </details>
+
+    <details>
+      <summary>Can I add or remove apps?</summary>
+      <p>Yes. Edit <code>catalog.json</code> inside <code>%APPDATA%\Hez</code> (or <code>%APPDATA%\Hezflix</code> if you upgraded from an older build) and restart Hez.</p>
+    </details>
+  </div>
+</main>
+
+<footer>
+  <div class="foot-inner">
+    <span>Hez · MIT License · YouTube Music</span>
+    <div class="foot-links">
+      <a href="index.html">Home</a>
+      <a href="features.html">Features</a>
+      <a href="download.html">Download</a>
+      <a href="https://github.com/DEADTUNA4/hez" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

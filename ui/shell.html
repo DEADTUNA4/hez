@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hez</title>
+<style>
+  :root {
+    --bg: #000000;
+    --bg-title: #070709;
+    --bg-rail: #09090b;
+    --bg-surface: #151518;
+    --bg-surface-2: #1c1c21;
+    --bg-hover: #1f1f25;
+    --line: #232329;
+    --line-strong: #34343e;
+    --text: #e4e4e7;
+    --text-strong: #ffffff;
+    --muted: #a2a2ac;
+    --accent: #4f6ef7;
+    --green: #30a46c;
+    --amber: #f59e0b;
+    --red: #e5484d;
+    --rail-w: 68px;
+    --title-h: 36px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Flat solid themes — no gradients, no blur */
+  body[data-theme="black"], body[data-theme="oled"], body[data-theme="aeri"] {
+    --bg: #000000; --bg-title: #070709; --bg-rail: #09090b;
+    --bg-surface: #111114; --bg-surface-2: #18181c; --bg-hover: #1f1f25;
+    --line: #232329; --line-strong: #34343e;
+  }
+  body[data-theme="charcoal"], body[data-theme="midnight"] {
+    --bg: #0d0d0f; --bg-title: #111114; --bg-rail: #121216;
+    --bg-surface: #19191e; --bg-surface-2: #212128; --bg-hover: #282830;
+    --line: #282830; --line-strong: #3b3b46;
+  }
+  body[data-theme="slate"] {
+    --bg: #0f1419; --bg-title: #0c1015; --bg-rail: #121820;
+    --bg-surface: #161e27; --bg-surface-2: #1d2733; --bg-hover: #243040;
+    --line: #263342; --line-strong: #384a5e;
+  }
+  body[data-theme="navy"], body[data-theme="obsidian"] {
+    --bg: #0b101d; --bg-title: #090d18; --bg-rail: #0e1424;
+    --bg-surface: #131b2e; --bg-surface-2: #1a243d; --bg-hover: #222f4f;
+    --line: #243150; --line-strong: #364770;
+  }
+  body[data-theme="forest"] {
+    --bg: #0a120e; --bg-title: #080f0b; --bg-rail: #0d1712;
+    --bg-surface: #122019; --bg-surface-2: #192b22; --bg-hover: #20362b;
+    --line: #243a2f; --line-strong: #365747;
+  }
+  body[data-theme="burgundy"], body[data-theme="crimson"] {
+    --bg: #140b0e; --bg-title: #10090b; --bg-rail: #190e12;
+    --bg-surface: #211318; --bg-surface-2: #2b191f; --bg-hover: #362028;
+    --line: #3a212a; --line-strong: #52303c;
+  }
+
+  body.compact-rail { --rail-w: 58px; }
+  body.no-anim *, body.no-anim *::before, body.no-anim *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: default;
+  }
+
+  body {
+    display: grid;
+    grid-template-rows: var(--title-h) 1fr;
+  }
+
+  button { font-family: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------------- titlebar ---------------- */
+  #titlebar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    background: var(--bg-title);
+    border-bottom: 1px solid var(--line);
+    padding: 0 0 0 12px;
+    -webkit-app-region: drag;
+  }
+  body[data-platform="apple"] #titlebar { padding: 0 12px 0 78px; }
+  body[data-platform="apple"] .wincontrols { order: -1; position: absolute; left: 8px; }
+
+  .tleft { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+  .brand {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 800; letter-spacing: 0.8px;
+    color: var(--text-strong);
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+    transition: opacity .14s ease;
+  }
+  .brand:hover { opacity: 0.85; }
+  .brand .mark {
+    width: 20px; height: 20px; flex: 0 0 auto;
+    background: url("icons/hezflix.svg") no-repeat center/contain;
+  }
+
+  .navrow {
+    display: flex; gap: 2px; align-items: center;
+    -webkit-app-region: no-drag;
+    transition: opacity .15s ease, transform .18s var(--ease);
+  }
+  .navrow.off { opacity: 0; pointer-events: none; transform: translateX(-4px); }
+
+  .navbtn {
+    width: 28px; height: 26px; border: 1px solid transparent; border-radius: 6px;
+    background: transparent; color: var(--muted);
+    display: grid; place-items: center;
+    transition: background .12s ease, color .12s ease, border-color .12s ease;
+  }
+  .navbtn:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--line); color: var(--text-strong); }
+  .navbtn:active:not(:disabled) { transform: scale(0.93); }
+  .navbtn:disabled { opacity: .3; cursor: default; }
+  .navbtn.warn:hover { background: var(--red); border-color: var(--red); color: #fff; }
+  .navbtn.active-pill { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .navbtn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+  .crumbs {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12.5px; min-width: 0;
+    padding: 3px 10px; border-radius: 6px;
+    border: 1px solid transparent;
+  }
+  .crumbs.has-app { background: var(--bg-surface); border-color: var(--line); }
+  .crumbs .app-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: none; }
+  .crumbs.has-app .app-dot { display: block; }
+  .crumbs .app { font-weight: 700; color: var(--text-strong); white-space: nowrap; }
+  .crumbs .badge {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+    padding: 1px 6px; border-radius: 4px;
+    background: #2b1416; color: #ff8e92; border: 1px solid #59262a;
+    display: none;
+  }
+  .crumbs .badge.show { display: inline-block; }
+
+  .tright { display: flex; align-items: center; justify-self: end; height: 100%; gap: 2px; }
+  .quick-audio {
+    display: flex; align-items: center; gap: 3px; margin-right: 6px;
+    -webkit-app-region: no-drag;
+    transition: opacity .15s ease;
+  }
+  .quick-audio.off { opacity: 0; pointer-events: none; }
+  .vol-pct { font-size: 11px; font-weight: 600; color: var(--muted); min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .wincontrols { display: flex; height: 100%; }
+  .winbtn {
+    width: 44px; height: 100%; display: grid; place-items: center;
+    color: var(--muted); background: none; border: 0; -webkit-app-region: no-drag;
+    transition: background .12s ease, color .12s ease;
+  }
+  .winbtn:hover { background: var(--bg-hover); color: var(--text-strong); }
+  .winbtn.close:hover { background: var(--red); color: #fff; }
+  .winbtn svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 1.45; }
+
+  /* ---------------- main layout ---------------- */
+  #main {
+    display: grid;
+    grid-template-columns: var(--rail-w) 1fr;
+    min-height: 0;
+  }
+
+  /* ---------------- rail (flat solid) ---------------- */
+  #rail {
+    background: var(--bg-rail);
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; align-items: center;
+    gap: 8px; padding: 10px 0; overflow-y: auto; overflow-x: hidden;
+  }
+  #rail::-webkit-scrollbar { width: 0; }
+
+  .rail-item {
+    position: relative;
+    width: 44px; height: 44px; flex: 0 0 auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-surface);
+    color: var(--text);
+    font-size: 18px; line-height: 1;
+    display: grid; place-items: center;
+    transition: background .14s ease, border-color .14s ease, transform .14s var(--ease), color .14s ease;
+  }
+  body.compact-rail .rail-item { width: 38px; height: 38px; border-radius: 8px; }
+  .rail-item:hover {
+    background: var(--item-accent, var(--accent));
+    border-color: var(--item-accent, var(--accent));
+    color: #fff;
+    transform: translateY(-1px);
+  }
+  .rail-item:active { transform: scale(.94); }
+
+  .rail-item::before {
+    content: ""; position: absolute; left: -12px; top: 50%;
+    width: 3px; height: 0; border-radius: 0 3px 3px 0;
+    background: var(--text-strong); transform: translateY(-50%);
+    transition: height .18s var(--ease);
+  }
+  body.compact-rail .rail-item::before { left: -10px; }
+  .rail-item:hover::before { height: 18px; }
+  .rail-item.active {
+    background: var(--item-accent, var(--accent));
+    border-color: var(--item-accent, var(--accent));
+    color: #fff;
+  }
+  .rail-item.active::before { height: 30px; }
+
+  /* Red dot on top-right corner for running background apps */
+  .rail-dot {
+    position: absolute; top: -4px; right: -4px;
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--red);
+    border: 2px solid var(--bg-rail);
+    pointer-events: none; z-index: 2;
+    transform: scale(0); opacity: 0;
+    transition: transform .18s var(--ease), opacity .15s ease;
+  }
+  .rail-item.loaded:not(.active) .rail-dot { transform: scale(1); opacity: 1; }
+  .rail-item.paused:not(.active) .rail-dot { background: var(--amber); }
+  .rail-item.playing:not(.active) .rail-dot { animation: dot-pulse 1.5s ease-in-out infinite; }
+  @keyframes dot-pulse {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.22); }
+  }
+
+  .rail-item svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 9px; pointer-events: none; }
+  body.compact-rail .icon-img { border-radius: 7px; }
+  .rail-sep { width: 26px; height: 1px; background: var(--line-strong); flex: 0 0 auto; margin: 2px 0; }
+  .rail-item.home { background: var(--bg-surface-2); color: var(--text-strong); }
+  .rail-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+  .rail-item.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .rail-item.ghost:hover { background: var(--bg-hover); border-color: var(--line); color: var(--text-strong); }
+
+  /* ---------------- content ---------------- */
+  #content { position: relative; min-width: 0; min-height: 0; background: var(--bg); }
+
+  /* ---------------- Home (solid black, straight crisp edges) ---------------- */
+  #home {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; gap: 26px;
+    padding: 40px 44px 26px;
+    overflow-y: auto;
+  }
+  #home::-webkit-scrollbar { width: 8px; }
+  #home::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
+  #home.hidden { display: none; }
+
+  .home-head { animation: slide-up .26s var(--ease) both; }
+  .home-head h1 {
+    font-size: 28px; font-weight: 800; color: var(--text-strong);
+    letter-spacing: -0.5px; line-height: 1.15;
+  }
+  .home-head p { margin-top: 6px; color: var(--muted); font-size: 13.5px; line-height: 1.5; max-width: 540px; }
+  .home-head kbd {
+    background: var(--bg-surface-2); border: 1px solid var(--line-strong);
+    border-radius: 4px; padding: 1px 6px; font-size: 11px; font-family: inherit; color: var(--text-strong);
+  }
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .home-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+    align-content: start;
+  }
+
+  .app-card {
+    position: relative;
+    display: flex; align-items: center; gap: 14px;
+    padding: 15px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--item-accent, var(--accent));
+    background: var(--bg-surface);
+    color: var(--text);
+    text-align: left;
+    transition: background .14s ease, border-color .14s ease, transform .16s var(--ease);
+    animation: slide-up .28s var(--ease) both;
+  }
+  .app-card:hover {
+    background: var(--bg-surface-2);
+    border-color: var(--line-strong);
+    border-left-color: var(--item-accent, var(--accent));
+    transform: translateY(-2px);
+  }
+  .app-card:active { transform: translateY(0) scale(.985); }
+
+  .app-card .tile {
+    width: 44px; height: 44px; flex: 0 0 auto;
+    border-radius: 9px;
+    display: grid; place-items: center;
+    background: var(--item-accent, var(--accent));
+    color: #fff; font-size: 20px; line-height: 1; overflow: hidden;
+  }
+  .app-card .card-dot {
+    position: absolute; top: 10px; right: 10px;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--red); display: none;
+  }
+  .app-card.loaded .card-dot { display: block; }
+  .app-card.paused .card-dot { background: var(--amber); }
+
+  .app-card .meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .app-card .name { font-size: 15px; font-weight: 700; color: var(--text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app-card .status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .app-card .status.live { color: #ff8e92; font-weight: 600; }
+  .app-card .status.paused { color: #fbbf24; font-weight: 600; }
+  .app-card .status.native { color: #ff7e77; font-weight: 600; }
+
+  .eq-mini { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
+  .eq-mini i { display: block; width: 2px; background: currentColor; animation: eq-bar .75s ease-in-out infinite alternate; }
+  .eq-mini i:nth-child(2) { animation-delay: -0.25s; }
+  .eq-mini i:nth-child(3) { animation-delay: -0.5s; }
+  @keyframes eq-bar { from { height: 3px; } to { height: 10px; } }
+
+  .app-card .go {
+    margin-left: auto; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px;
+    display: grid; place-items: center; color: var(--muted);
+    opacity: 0; transform: translateX(-4px);
+    transition: opacity .14s ease, transform .16s var(--ease), color .14s ease;
+  }
+  .app-card:hover .go { opacity: 1; transform: translateX(0); color: var(--text-strong); }
+  .app-card .go svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .home-foot {
+    margin-top: auto;
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 12px 16px;
+    background: var(--bg-surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .home-foot .stat { display: flex; align-items: baseline; gap: 8px; }
+  .home-foot .label { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; }
+  .home-foot .value { font-size: 16px; font-weight: 800; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+  .home-foot .hint { font-size: 12px; color: var(--muted); }
+  .home-foot .spacer { flex: 1 1 auto; }
+
+  /* ---------------- controls ---------------- */
+  .toggle { display: flex; align-items: center; gap: 10px; }
+  .switch {
+    width: 36px; height: 20px; border-radius: 999px; border: 1px solid var(--line-strong);
+    flex: 0 0 auto; background: var(--bg-surface-2); position: relative;
+    transition: background .16s ease, border-color .16s ease;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 14px; height: 14px; border-radius: 50%; background: #fff;
+    transition: transform .18s var(--ease);
+  }
+  .switch.on { background: var(--accent); border-color: var(--accent); }
+  .switch.on::after { transform: translateX(16px); }
+
+  .btn {
+    height: 34px; padding: 0 14px; border-radius: 6px;
+    border: 1px solid var(--line-strong); background: var(--bg-surface-2); color: var(--text-strong);
+    font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: background .12s ease, border-color .12s ease, transform .1s ease;
+  }
+  .btn:hover { background: var(--bg-hover); }
+  .btn:active { transform: scale(.97); }
+  .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { opacity: 0.92; }
+  .btn.danger { background: #261214; border-color: #5c2529; color: #ff8e92; }
+  .btn.danger:hover { background: var(--red); border-color: var(--red); color: #fff; }
+
+  input[type="range"].slider {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 5px; border-radius: 3px;
+    background: var(--line-strong);
+    accent-color: var(--slider-color, var(--accent));
+    outline: none; cursor: pointer;
+  }
+  input[type="range"].slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--slider-color, var(--accent));
+    border: 2px solid #fff;
+    transition: transform .12s ease;
+  }
+  input[type="range"].slider:hover::-webkit-slider-thumb { transform: scale(1.18); }
+
+  /* ---------------- error & native notice ---------------- */
+  #error, #native-notice {
+    position: absolute; inset: 0;
+    display: none; place-content: center; justify-items: center;
+    gap: 12px; text-align: center; padding: 40px;
+  }
+  #error.show, #native-notice.show { display: grid; animation: slide-up .22s var(--ease) both; }
+  .err-badge {
+    width: 56px; height: 56px; border-radius: 10px;
+    background: #261214; border: 1px solid #5c2529;
+    color: var(--red); display: grid; place-items: center; font-size: 26px; font-weight: 800;
+  }
+  .native-eq {
+    display: flex; align-items: flex-end; justify-content: center; gap: 5px;
+    height: 48px; width: 78px; padding: 10px 14px; border-radius: 10px;
+    background: #261214; border: 1px solid #5c2529;
+  }
+  .native-eq i { display: block; width: 5px; background: #ff4e45; border-radius: 2px; animation: eq-big .85s ease-in-out infinite alternate; }
+  .native-eq i:nth-child(2) { animation-delay: -0.2s; }
+  .native-eq i:nth-child(3) { animation-delay: -0.45s; }
+  .native-eq i:nth-child(4) { animation-delay: -0.7s; }
+  @keyframes eq-big { from { height: 7px; } to { height: 26px; } }
+  #error h1, #native-notice h1 { font-size: 22px; font-weight: 800; color: var(--text-strong); }
+  #error p, #native-notice p { color: var(--muted); font-size: 13.5px; line-height: 1.5; max-width: 420px; }
+  .err-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
+
+  /* ---------------- overlays (solid dark backdrop, no slow blur) ---------------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0, 0, 0, 0.72);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity .15s ease;
+  }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+
+  #vol-pop { align-items: flex-start; justify-content: flex-end; padding: 44px 16px 0 0; }
+  .vol-card {
+    width: 290px; background: var(--bg-surface); border: 1px solid var(--line-strong);
+    border-radius: 10px; padding: 14px;
+    transform: translateY(-6px); transition: transform .16s var(--ease);
+  }
+  #vol-pop.open .vol-card { transform: translateY(0); }
+  .vol-card h3 { font-size: 13px; font-weight: 700; color: var(--text-strong); margin-bottom: 12px; }
+  .vol-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .vol-row:last-child { margin-bottom: 0; }
+  .vol-row-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .vol-row-ctrl { display: flex; align-items: center; gap: 10px; }
+
+  #palette { align-items: flex-start; padding-top: 13vh; }
+  .palette-box {
+    width: min(540px, 84vw); background: var(--bg-surface); border: 1px solid var(--line-strong);
+    border-radius: 10px; overflow: hidden;
+    transform: translateY(-8px) scale(0.98); transition: transform .16s var(--ease);
+  }
+  #palette.open .palette-box { transform: translateY(0) scale(1); }
+  .palette-box input {
+    width: 100%; border: 0; outline: 0;
+    background: var(--bg-rail); color: var(--text-strong);
+    padding: 14px 16px; font-size: 14.5px; font-family: inherit;
+    border-bottom: 1px solid var(--line);
+    -webkit-user-select: text; user-select: text;
+  }
+  .palette-list { max-height: 320px; overflow-y: auto; padding: 6px; }
+  .palette-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; border-radius: 6px; width: 100%;
+    border: 0; background: none; color: var(--text); text-align: left;
+  }
+  .palette-item .ico {
+    width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center;
+    background: var(--item-accent, var(--accent)); font-size: 14px; color: #fff; flex: 0 0 auto; overflow: hidden;
+  }
+  .palette-item .ico svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .palette-item .lbl { font-weight: 600; color: var(--text-strong); }
+  .palette-item.sel { background: var(--bg-hover); }
+  .palette-item small {
+    color: var(--muted); margin-left: auto; font-size: 11px; font-weight: 600;
+    padding: 2px 7px; border-radius: 4px; background: var(--bg-surface-2);
+  }
+  .palette-item small.live { color: #ff8e92; background: #261214; }
+  .palette-item small.paused { color: #fbbf24; background: #261c0a; }
+  .palette-empty { padding: 16px 12px; color: var(--muted); font-size: 13px; text-align: center; }
+
+  /* ---------------- settings modal ---------------- */
+  .settings-box {
+    width: min(840px, 90vw); height: min(600px, 84vh);
+    background: var(--bg-surface); border: 1px solid var(--line-strong);
+    border-radius: 10px; overflow: hidden;
+    display: grid; grid-template-columns: 196px 1fr;
+    transform: translateY(8px) scale(0.98); transition: transform .18s var(--ease);
+  }
+  #settings.open .settings-box { transform: translateY(0) scale(1); }
+
+  .s-nav {
+    background: var(--bg-rail); border-right: 1px solid var(--line);
+    padding: 18px 10px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .s-nav-title { font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); padding: 0 10px 8px; }
+  .s-tab {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 9px 10px; border-radius: 6px; text-align: left;
+    font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; gap: 9px;
+    transition: background .12s ease, color .12s ease;
+  }
+  .s-tab:hover { background: var(--bg-surface-2); color: var(--text-strong); }
+  .s-tab.active { background: var(--accent); color: #fff; }
+  .s-tab svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+  .s-body { display: flex; flex-direction: column; min-height: 0; }
+  .s-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 22px 12px; border-bottom: 1px solid var(--line);
+  }
+  .s-head h2 { font-size: 18px; font-weight: 800; color: var(--text-strong); }
+  .s-close {
+    width: 30px; height: 30px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--bg-surface-2); color: var(--muted);
+    display: grid; place-items: center;
+  }
+  .s-close:hover { background: var(--red); border-color: var(--red); color: #fff; }
+
+  .s-scroll { flex: 1 1 auto; overflow-y: auto; padding: 18px 22px 22px; display: flex; flex-direction: column; gap: 12px; }
+  .s-scroll::-webkit-scrollbar { width: 8px; }
+  .s-scroll::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
+
+  .s-panel { display: none; flex-direction: column; gap: 12px; }
+  .s-panel.active { display: flex; animation: slide-up .18s var(--ease) both; }
+
+  .s-card {
+    background: var(--bg-rail); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .s-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .s-row .info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .s-row .info strong { font-size: 13.5px; color: var(--text-strong); font-weight: 650; }
+  .s-row .info span { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+  .seg { display: inline-flex; padding: 2px; border-radius: 6px; background: var(--bg-surface-2); border: 1px solid var(--line); gap: 2px; flex: 0 0 auto; }
+  .seg button { border: 0; background: transparent; color: var(--muted); padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+  .seg button.active { background: var(--accent); color: #fff; }
+
+  .theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .theme-chip {
+    border: 1px solid var(--line); border-radius: 7px; padding: 10px;
+    background: var(--bg-surface); color: var(--text);
+    display: flex; flex-direction: column; gap: 7px; text-align: left;
+    transition: border-color .14s ease, background .14s ease;
+  }
+  .theme-chip:hover { background: var(--bg-hover); }
+  .theme-chip.active { border-color: var(--accent); background: var(--bg-surface-2); }
+  .theme-swatch { height: 22px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.14); }
+  .theme-chip strong { font-size: 12px; color: var(--text-strong); }
+
+  .accent-row { display: flex; gap: 9px; flex-wrap: wrap; }
+  .accent-dot { width: 26px; height: 26px; border-radius: 6px; border: 2px solid transparent; padding: 0; transition: transform .14s ease; }
+  .accent-dot:hover { transform: scale(1.1); }
+  .accent-dot.active { border-color: #fff; transform: scale(1.1); }
+
+  .app-vol-card {
+    background: var(--bg-rail); border: 1px solid var(--line); border-radius: 8px;
+    padding: 13px 15px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .app-vol-head { display: flex; align-items: center; gap: 10px; }
+  .app-vol-ico { width: 32px; height: 32px; border-radius: 7px; flex: 0 0 auto; background: var(--item-accent, var(--accent)); display: grid; place-items: center; overflow: hidden; }
+  .app-vol-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .app-vol-title strong { font-size: 13.5px; color: var(--text-strong); }
+  .app-vol-title small { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+  .status-dot.on { background: var(--red); }
+  .status-dot.paused { background: var(--amber); }
+  .app-vol-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .app-vol-slider { display: flex; align-items: center; gap: 10px; }
+  .app-vol-slider span { font-size: 12px; color: var(--muted); width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .about-hero {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px; border-radius: 8px; background: var(--bg-rail); border: 1px solid var(--line);
+  }
+  .about-logo { width: 50px; height: 50px; border-radius: 10px; background: url("icons/hezflix.svg") no-repeat center/contain; flex: 0 0 auto; }
+  .about-hero h3 { font-size: 20px; font-weight: 800; color: var(--text-strong); }
+  .about-hero p { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+  .kbd-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .kbd-item { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-radius: 6px; background: var(--bg-surface); border: 1px solid var(--line); font-size: 12px; }
+  .kbd-item kbd { background: var(--bg-surface-2); border: 1px solid var(--line-strong); border-radius: 4px; padding: 1px 6px; font-size: 11px; color: var(--text-strong); font-family: inherit; }
+
+  #toasts {
+    position: fixed; bottom: 14px; left: 80px; width: 240px;
+    display: flex; flex-direction: column; gap: 6px; z-index: 80; pointer-events: none;
+  }
+  body.compact-rail #toasts { left: 68px; }
+  .toast {
+    background: var(--bg-surface-2); color: var(--text-strong);
+    border: 1px solid var(--line-strong); border-radius: 6px;
+    padding: 9px 12px; font-size: 12.5px; line-height: 1.4;
+    animation: slide-up .18s var(--ease);
+  }
+</style>
+</head>
+<body data-theme="black">
+  <header id="titlebar">
+    <div class="tleft">
+      <div class="brand" id="brand-home" title="Home"><span class="mark"></span><span>HEZ</span></div>
+      <div class="navrow off" id="navrow">
+        <button class="navbtn" data-nav="back" title="Back">
+          <svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg>
+        </button>
+        <button class="navbtn" data-nav="forward" title="Forward">
+          <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>
+        </button>
+        <button class="navbtn" data-nav="reload" title="Reload">
+          <svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5V6h-3.5"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="crumbs" id="crumbs">
+      <span class="app-dot"></span>
+      <span class="app" id="crumb-app"></span>
+      <span class="badge" id="crumb-badge"></span>
+    </div>
+
+    <div class="tright">
+      <div class="quick-audio off" id="quick-audio">
+        <button class="navbtn" id="btn-pause-app" title="Pause / Resume">
+          <svg id="ico-pause" viewBox="0 0 16 16"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg>
+        </button>
+        <button class="navbtn" id="btn-vol-pop" title="App volume">
+          <svg id="ico-vol" viewBox="0 0 16 16"><path d="M3 6.2h2.6L9 3.5v9L5.6 9.8H3z"/><path d="M11.4 5.5a3.5 3.5 0 0 1 0 5"/></svg>
+        </button>
+        <span class="vol-pct" id="quick-vol-pct">100%</span>
+        <button class="navbtn warn" id="btn-close-app" title="Close app">
+          <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>
+        </button>
+      </div>
+      <div class="wincontrols">
+        <button class="winbtn" data-win="min" title="Minimize">
+          <svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg>
+        </button>
+        <button class="winbtn" data-win="max" title="Maximize">
+          <svg viewBox="0 0 10 10"><rect x="1.2" y="1.2" width="7.6" height="7.6" rx="1"/></svg>
+        </button>
+        <button class="winbtn close" data-win="close" title="Close">
+          <svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="main">
+    <nav id="rail"></nav>
+
+    <section id="content">
+      <div id="home">
+        <div class="home-head">
+          <h1>Home</h1>
+          <p>Pick an app to open it. Press <kbd>Ctrl</kbd> <kbd>K</kbd> to jump or <kbd>Ctrl</kbd> <kbd>,</kbd> for Settings.</p>
+        </div>
+
+        <div class="home-grid" id="home-grid"></div>
+
+        <div class="home-foot">
+          <div class="stat">
+            <span class="label">Ads blocked</span>
+            <span class="value" id="blocked">0</span>
+          </div>
+          <div class="hint" id="rule-count">loading filters…</div>
+          <div class="spacer"></div>
+          <div class="toggle">
+            <span class="hint">Ad blocking</span>
+            <button class="switch" id="toggle-block" title="Toggle ad blocking"></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="error">
+        <div class="err-badge">!</div>
+        <h1 id="err-title">Couldn't load this app</h1>
+        <p id="err-text"></p>
+        <div class="err-actions">
+          <button class="btn primary" id="err-retry">Try again</button>
+          <button class="btn" id="err-home">Back to Home</button>
+        </div>
+      </div>
+
+      <div id="native-notice">
+        <div class="native-eq"><i></i><i></i><i></i><i></i></div>
+        <h1 id="native-title">Music</h1>
+        <p id="native-text">Starting YouTube Music…</p>
+        <div class="err-actions">
+          <button class="btn primary" id="native-reopen">Open Music</button>
+          <button class="btn" id="native-detach">Open in Separate Window</button>
+          <button class="btn" id="native-home">Back to Home</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Quick volume popover -->
+  <div id="vol-pop" class="overlay">
+    <div class="vol-card">
+      <h3>Audio — <span id="vol-app-name">App</span></h3>
+      <div class="vol-row">
+        <div class="vol-row-top"><span>App volume</span><span id="pop-app-pct">100%</span></div>
+        <div class="vol-row-ctrl">
+          <button class="btn sm" id="pop-mute-btn">Mute</button>
+          <input class="slider" id="pop-app-slider" type="range" min="0" max="100" value="100" />
+        </div>
+      </div>
+      <div class="vol-row">
+        <div class="vol-row-top"><span>Master volume</span><span id="pop-master-pct">100%</span></div>
+        <div class="vol-row-ctrl">
+          <input class="slider" id="pop-master-slider" type="range" min="0" max="100" value="100" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Command Palette -->
+  <div id="palette" class="overlay">
+    <div class="palette-box">
+      <input id="palette-input" placeholder="Jump to Home, Settings, or an app…" autocomplete="off" spellcheck="false" />
+      <div class="palette-list" id="palette-list"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings" class="overlay">
+    <div class="settings-box">
+      <aside class="s-nav">
+        <div class="s-nav-title">Settings</div>
+        <button class="s-tab active" data-tab="general">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+          General
+        </button>
+        <button class="s-tab" data-tab="apps">
+          <svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          Apps &amp; Volume
+        </button>
+        <button class="s-tab" data-tab="appearance">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+          Appearance
+        </button>
+        <button class="s-tab" data-tab="data">
+          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/></svg>
+          Cookies &amp; Data
+        </button>
+        <button class="s-tab" data-tab="about">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          About
+        </button>
+      </aside>
+
+      <div class="s-body">
+        <div class="s-head">
+          <h2 id="s-title">General</h2>
+          <button class="s-close" id="s-close" title="Close">
+            <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg>
+          </button>
+        </div>
+
+        <div class="s-scroll">
+          <div class="s-panel active" data-panel="general">
+            <div class="s-card">
+              <div class="s-row">
+                <div class="info">
+                  <strong>Ad blocking</strong>
+                  <span>Blocks ads and trackers across web apps using built-in filters and uBlock Origin Lite.</span>
+                </div>
+                <button class="switch" id="s-block-ads"></button>
+              </div>
+              <div class="s-row">
+                <div class="info">
+                  <strong>Separate cookies per app</strong>
+                  <span>Each app keeps its own logins and storage independently.</span>
+                </div>
+                <button class="switch" id="s-isolate"></button>
+              </div>
+            </div>
+
+            <div class="s-card">
+              <div class="s-row">
+                <div class="info">
+                  <strong>When switching away from an app</strong>
+                  <span>Keep running in the background with a red dot, or pause media automatically.</span>
+                </div>
+              </div>
+              <div class="seg" id="s-bg-mode">
+                <button data-val="keep">Keep running (red dot)</button>
+                <button data-val="pause">Pause on switch</button>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="s-panel" data-panel="apps">
+            <div class="s-card">
+              <div class="s-row">
+                <div class="info">
+                  <strong>Master volume</strong>
+                  <span>Scales volume across every app.</span>
+                </div>
+                <strong id="s-master-pct" style="font-variant-numeric:tabular-nums">100%</strong>
+              </div>
+              <input class="slider" id="s-master-slider" type="range" min="0" max="100" value="100" />
+            </div>
+            <div id="s-apps-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+          </div>
+
+          <div class="s-panel" data-panel="appearance">
+            <div class="s-card">
+              <div class="s-row"><div class="info"><strong>Theme</strong><span>Solid flat colors, no gradients.</span></div></div>
+              <div class="theme-grid" id="s-themes"></div>
+            </div>
+            <div class="s-card">
+              <div class="s-row"><div class="info"><strong>Accent color</strong><span>Used for active states, switches, and sliders.</span></div></div>
+              <div class="accent-row" id="s-accents"></div>
+            </div>
+            <div class="s-card">
+              <div class="s-row">
+                <div class="info"><strong>Animations</strong><span>Subtle transitions, hover movement, and pulsing status dots.</span></div>
+                <button class="switch" id="s-anim"></button>
+              </div>
+              <div class="s-row">
+                <div class="info"><strong>Compact sidebar</strong><span>Narrower left rail for extra space.</span></div>
+                <button class="switch" id="s-compact"></button>
+              </div>
+              <div class="s-row">
+                <div class="info"><strong>App zoom</strong><span>Scaling inside web apps (default 100%).</span></div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <strong id="s-zoom-pct" style="font-variant-numeric:tabular-nums;min-width:40px;text-align:right">100%</strong>
+                  <button class="btn sm" id="s-zoom-reset">Reset</button>
+                </div>
+              </div>
+              <input class="slider" id="s-zoom-slider" type="range" min="75" max="150" step="5" value="100" />
+            </div>
+          </div>
+
+          <div class="s-panel" data-panel="data">
+            <div class="s-card">
+              <div class="s-row">
+                <div class="info">
+                  <strong>Storage folder</strong>
+                  <span>Cookies and logins persist automatically and flush when Hez exits.</span>
+                </div>
+                <button class="btn sm" id="s-open-folder">Open Folder</button>
+              </div>
+            </div>
+            <div id="s-data-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+            <div class="s-card">
+              <div class="s-row">
+                <div class="info">
+                  <strong>Clear all app cookies</strong>
+                  <span>Signs you out of every web app.</span>
+                </div>
+                <button class="btn danger sm" id="s-clear-all">Clear All</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="s-panel" data-panel="about">
+            <div class="about-hero">
+              <div class="about-logo"></div>
+              <div>
+                <h3>Hez <span id="about-ver" style="font-size:13px;color:var(--muted);font-weight:600"></span></h3>
+                <p>Native desktop shell built with Rust, C++ ad filtering, isolated sessions, and YouTube Music.</p>
+              </div>
+            </div>
+            <div class="s-card">
+              <div class="s-row"><div class="info"><strong>Licenses</strong><span>Hez is MIT licensed. YouTube Music is loaded through YouTube's official web app. uBlock Origin Lite is GPL-3.0 and distributed separately with its full license.</span></div></div>
+            </div>
+            <div class="s-card">
+              <strong style="font-size:13px;color:var(--text-strong)">Shortcuts</strong>
+              <div class="kbd-list">
+                <div class="kbd-item"><span>Quick Jump</span><kbd>Ctrl + K</kbd></div>
+                <div class="kbd-item"><span>Settings</span><kbd>Ctrl + ,</kbd></div>
+                <div class="kbd-item"><span>Switch apps</span><kbd>Ctrl + 1–9</kbd></div>
+                <div class="kbd-item"><span>Close overlay</span><kbd>Esc</kbd></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const THEMES = [
+    { id: "black",    name: "Native Black", bg: "#000000" },
+    { id: "charcoal", name: "Charcoal",     bg: "#121216" },
+    { id: "slate",    name: "Slate",        bg: "#161e27" },
+    { id: "navy",     name: "Navy",         bg: "#131b2e" },
+    { id: "forest",   name: "Forest",       bg: "#122019" },
+    { id: "burgundy", name: "Burgundy",     bg: "#211318" },
+  ];
+
+  const ACCENTS = ["#4f6ef7", "#ff4e45", "#30a46c", "#0ea5e9", "#e5484d", "#f59e0b", "#8b5cf6"];
+
+  const state = {
+    apps: [],
+    status: {},
+    settings: {
+      blockAds: true,
+      isolateApps: true,
+      backgroundMode: "keep",
+      masterVolume: 100,
+      theme: "black",
+      accent: "#4f6ef7",
+      animations: true,
+      compactRail: false,
+      zoomPercent: 100,
+    },
+    active: null,
+    error: null,
+    nativeNotice: null,
+    nav: { canBack: false, canForward: false },
+    version: "0.1.0",
+    paletteIndex: 0,
+    settingsTab: "general",
+    builtForApps: "",
+  };
+
+  const $ = (sel) => document.querySelector(sel);
+  const send = (msg) => { try { window.ipc.postMessage(JSON.stringify(msg)); } catch (e) {} };
+
+  const HOME_ICON =
+    '<svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.8 20v-5.8h4.4V20"/></svg>';
+  const GEAR_ICON =
+    '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>';
+  const SEARCH_ICON =
+    '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+  const ARROW_ICON = '<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>';
+
+  const railButtons = new Map();
+  const homeCards = new Map();
+  let homeBtn = null;
+
+  function fmtBytes(bytes) {
+    if (!bytes) return "Not scanned";
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  function statusOf(id) {
+    return state.status[id] || {
+      id, running: false, paused: false, playing: false,
+      volume: 100, muted: false, hasData: false, dataBytes: 0,
+      isNative: false, nativeAvailable: false, backgroundMode: "global",
+    };
+  }
+
+  function statusLabel(st) {
+    if (st.running && st.paused) return "Paused";
+    if (st.running && st.playing) return "Playing";
+    if (st.running) return "Running";
+    return "Ready";
+  }
+
+  function setIcon(el, app) {
+    const glyph = app.icon || (app.name || "?").slice(0, 1).toUpperCase();
+    if (app.iconUrl) {
+      const img = document.createElement("img");
+      img.className = "icon-img";
+      img.alt = "";
+      img.draggable = false;
+      img.src = app.iconUrl;
+      img.addEventListener("error", () => { img.remove(); el.textContent = glyph; }, { once: true });
+      el.textContent = "";
+      el.appendChild(img);
+    } else {
+      el.textContent = glyph;
+    }
+  }
+
+  function applyTheme() {
+    document.body.dataset.theme = state.settings.theme || "black";
+    document.documentElement.style.setProperty("--accent", state.settings.accent || "#4f6ef7");
+    document.body.classList.toggle("no-anim", state.settings.animations === false);
+    document.body.classList.toggle("compact-rail", !!state.settings.compactRail);
+    $("#about-ver").textContent = "v" + (state.version || "0.1.0");
+  }
+
+  /* ---------------- fast incremental DOM builders ---------------- */
+
+  function rebuildAppListsIfNeeded() {
+    const key = state.apps.map((a) => a.id + ":" + a.name + ":" + (a.accent || "") + ":" + (a.iconUrl || "")).join("|");
+    if (key === state.builtForApps) return;
+    state.builtForApps = key;
+
+    // Rail
+    const rail = $("#rail");
+    rail.textContent = "";
+    railButtons.clear();
+
+    homeBtn = document.createElement("button");
+    homeBtn.className = "rail-item home";
+    homeBtn.title = "Home";
+    homeBtn.innerHTML = HOME_ICON;
+    homeBtn.addEventListener("click", () => send({ type: "home" }));
+    rail.appendChild(homeBtn);
+
+    if (state.apps.length) {
+      const sep = document.createElement("div");
+      sep.className = "rail-sep";
+      rail.appendChild(sep);
+    }
+
+    state.apps.forEach((app) => {
+      const btn = document.createElement("button");
+      btn.className = "rail-item";
+      btn.style.setProperty("--item-accent", app.accent || state.settings.accent);
+      setIcon(btn, app);
+      const dot = document.createElement("span");
+      dot.className = "rail-dot";
+      btn.appendChild(dot);
+      btn.addEventListener("click", () => send({ type: "open", id: app.id }));
+      rail.appendChild(btn);
+      railButtons.set(app.id, btn);
+    });
+
+    const bottom = document.createElement("div");
+    bottom.className = "rail-bottom";
+    const jump = document.createElement("button");
+    jump.className = "rail-item ghost";
+    jump.title = "Quick Jump (Ctrl+K)";
+    jump.innerHTML = SEARCH_ICON;
+    jump.addEventListener("click", () => openPalette(true));
+
+    const gear = document.createElement("button");
+    gear.className = "rail-item ghost";
+    gear.title = "Settings (Ctrl+,)";
+    gear.innerHTML = GEAR_ICON;
+    gear.addEventListener("click", () => openSettings(true));
+    bottom.append(jump, gear);
+    rail.appendChild(bottom);
+
+    // Home cards
+    const grid = $("#home-grid");
+    grid.textContent = "";
+    homeCards.clear();
+    state.apps.forEach((app, idx) => {
+      const card = document.createElement("button");
+      card.className = "app-card";
+      card.style.setProperty("--item-accent", app.accent || state.settings.accent);
+      card.style.animationDelay = (idx * 35) + "ms";
+
+      const tile = document.createElement("span");
+      tile.className = "tile";
+      setIcon(tile, app);
+
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = app.name;
+      const status = document.createElement("span");
+      status.className = "status";
+      meta.append(name, status);
+
+      const go = document.createElement("span");
+      go.className = "go";
+      go.innerHTML = ARROW_ICON;
+
+      const dot = document.createElement("span");
+      dot.className = "card-dot";
+
+      card.append(tile, meta, go, dot);
+      card.addEventListener("click", () => send({ type: "open", id: app.id }));
+      grid.appendChild(card);
+      homeCards.set(app.id, { card, status });
+    });
+  }
+
+  function updateRailStates() {
+    if (homeBtn) homeBtn.classList.toggle("active", !state.active);
+    state.apps.forEach((app) => {
+      const btn = railButtons.get(app.id);
+      if (!btn) return;
+      const st = statusOf(app.id);
+      btn.classList.toggle("active", state.active === app.id);
+      btn.classList.toggle("loaded", !!st.running);
+      btn.classList.toggle("playing", !!(st.running && st.playing));
+      btn.classList.toggle("paused", !!(st.running && st.paused));
+      btn.title = app.name + (st.running ? " · " + statusLabel(st) : "");
+    });
+  }
+
+  function updateHomeStates() {
+    if (state.active) return; // Don't waste work while Home is hidden.
+    state.apps.forEach((app) => {
+      const ref = homeCards.get(app.id);
+      if (!ref) return;
+      const st = statusOf(app.id);
+      ref.card.classList.toggle("loaded", !!st.running);
+      ref.card.classList.toggle("playing", !!(st.running && st.playing));
+      ref.card.classList.toggle("paused", !!(st.running && st.paused));
+
+      ref.status.className = "status";
+      if (st.running && st.paused) {
+        ref.status.classList.add("paused");
+        ref.status.textContent = "Paused";
+      } else if (st.running && st.playing) {
+        ref.status.classList.add("live");
+        ref.status.innerHTML = '<span class="eq-mini"><i></i><i></i><i></i></span> Playing';
+      } else if (st.running) {
+        ref.status.classList.add("live");
+        ref.status.textContent = "Running";
+      } else {
+        ref.status.textContent = "Ready";
+      }
+    });
+  }
+
+  function renderError() {
+    const err = state.error && state.active === state.error.id ? state.error : null;
+    $("#error").classList.toggle("show", !!err);
+    if (err) {
+      $("#err-title").textContent = "Couldn't load " + err.name;
+      $("#err-text").textContent = "Check your connection and try again.";
+    }
+  }
+
+  function renderNativeNotice() {
+    const n = state.nativeNotice && state.active === state.nativeNotice.id ? state.nativeNotice : null;
+    $("#native-notice").classList.toggle("show", !!n);
+    if (n) {
+      $("#native-title").textContent = n.name;
+      $("#native-text").textContent = n.message;
+      $("#native-reopen").style.display = (n.mode === "stopped" || n.mode === "error") ? "inline-flex" : "none";
+      $("#native-detach").style.display = (n.mode === "detached" || n.mode === "missing") ? "none" : "inline-flex";
+    }
+  }
+
+  function renderCrumbs() {
+    const app = state.apps.find((a) => a.id === state.active);
+    $("#crumbs").classList.toggle("has-app", !!app);
+    $("#crumb-app").textContent = app ? app.name : "";
+    const badge = $("#crumb-badge");
+    if (app && statusOf(app.id).paused) {
+      badge.textContent = "Paused";
+      badge.classList.add("show");
+    } else {
+      badge.classList.remove("show");
+    }
+    document.title = app ? app.name + " — Hez" : "Hez";
+  }
+
+  function renderChromeControls() {
+    const app = state.apps.find((a) => a.id === state.active);
+    const isNative = !!(app && app.kind === "native");
+    $("#navrow").classList.toggle("off", !app || isNative);
+    $("#quick-audio").classList.toggle("off", !app);
+    $("#btn-pause-app").style.display = isNative ? "none" : "grid";
+
+    document.querySelectorAll(".navbtn[data-nav]").forEach((btn) => {
+      const action = btn.dataset.nav;
+      btn.disabled = (action === "back" && !state.nav.canBack) || (action === "forward" && !state.nav.canForward);
+    });
+
+    if (app) {
+      const st = statusOf(app.id);
+      const effPct = st.muted ? 0 : st.volume;
+      $("#quick-vol-pct").textContent = effPct + "%";
+      $("#btn-pause-app").classList.toggle("active-pill", st.paused);
+      $("#ico-pause").innerHTML = st.paused
+        ? '<path d="M5.5 3.5l7 4.5-7 4.5z"/>'
+        : '<path d="M5.5 3.5v9M10.5 3.5v9"/>';
+      $("#ico-vol").innerHTML = (st.muted || effPct === 0)
+        ? '<path d="M3 6.2h2.6L9 3.5v9L5.6 9.8H3z"/><path d="M11.2 6l3.2 4M14.4 6l-3.2 4"/>'
+        : '<path d="M3 6.2h2.6L9 3.5v9L5.6 9.8H3z"/><path d="M11.4 5.5a3.5 3.5 0 0 1 0 5"/>';
+    }
+  }
+
+  function renderAll() {
+    applyTheme();
+    rebuildAppListsIfNeeded();
+    $("#home").classList.toggle("hidden", !!state.active);
+    updateRailStates();
+    updateHomeStates();
+    renderCrumbs();
+    renderChromeControls();
+    renderError();
+    renderNativeNotice();
+    if ($("#settings").classList.contains("open")) renderSettingsPanels();
+  }
+
+  /* ---------------- settings ---------------- */
+
+  function renderSettingsPanels() {
+    $("#s-block-ads").classList.toggle("on", !!state.settings.blockAds);
+    $("#s-isolate").classList.toggle("on", !!state.settings.isolateApps);
+    $("#s-anim").classList.toggle("on", state.settings.animations !== false);
+    $("#s-compact").classList.toggle("on", !!state.settings.compactRail);
+
+    document.querySelectorAll("#s-bg-mode button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.val === (state.settings.backgroundMode || "keep"));
+    });
+
+    const mv = state.settings.masterVolume ?? 100;
+    $("#s-master-pct").textContent = mv + "%";
+    $("#s-master-slider").value = mv;
+
+    const zoom = state.settings.zoomPercent ?? 100;
+    $("#s-zoom-pct").textContent = zoom + "%";
+    $("#s-zoom-slider").value = zoom;
+
+    const themeWrap = $("#s-themes");
+    themeWrap.textContent = "";
+    THEMES.forEach((t) => {
+      const btn = document.createElement("button");
+      btn.className = "theme-chip" + (state.settings.theme === t.id ? " active" : "");
+      btn.innerHTML = '<div class="theme-swatch" style="background:' + t.bg + '"></div><strong>' + t.name + '</strong>';
+      btn.addEventListener("click", () => {
+        state.settings.theme = t.id;
+        applyTheme();
+        renderSettingsPanels();
+        send({ type: "setSettings", patch: { theme: t.id } });
+      });
+      themeWrap.appendChild(btn);
+    });
+
+    const accWrap = $("#s-accents");
+    accWrap.textContent = "";
+    ACCENTS.forEach((hex) => {
+      const b = document.createElement("button");
+      b.className = "accent-dot" + (state.settings.accent === hex ? " active" : "");
+      b.style.background = hex;
+      b.addEventListener("click", () => {
+        state.settings.accent = hex;
+        applyTheme();
+        renderSettingsPanels();
+        send({ type: "setSettings", patch: { accent: hex } });
+      });
+      accWrap.appendChild(b);
+    });
+
+    const appsList = $("#s-apps-list");
+    appsList.textContent = "";
+    state.apps.forEach((app) => {
+      const st = statusOf(app.id);
+      const card = document.createElement("div");
+      card.className = "app-vol-card";
+
+      const head = document.createElement("div");
+      head.className = "app-vol-head";
+
+      const ico = document.createElement("div");
+      ico.className = "app-vol-ico";
+      ico.style.setProperty("--item-accent", app.accent || "#4f6ef7");
+      setIcon(ico, app);
+
+      const title = document.createElement("div");
+      title.className = "app-vol-title";
+      const nm = document.createElement("strong");
+      nm.textContent = app.name;
+      const sm = document.createElement("small");
+      const dotCls = st.running ? (st.paused ? "status-dot paused" : "status-dot on") : "status-dot";
+      sm.innerHTML = '<span class="' + dotCls + '"></span>' + statusLabel(st);
+      title.append(nm, sm);
+
+      const actions = document.createElement("div");
+      actions.className = "app-vol-actions";
+
+      const muteBtn = document.createElement("button");
+      muteBtn.className = "btn sm" + (st.muted ? " danger" : "");
+      muteBtn.textContent = st.muted ? "Unmute" : "Mute";
+      muteBtn.addEventListener("click", () => send({ type: "setAppVolume", id: app.id, volume: st.volume, muted: !st.muted }));
+      actions.appendChild(muteBtn);
+
+      if (st.running && !st.isNative) {
+        const pBtn = document.createElement("button");
+        pBtn.className = "btn sm";
+        pBtn.textContent = st.paused ? "Resume" : "Pause";
+        pBtn.addEventListener("click", () => send({ type: "setAppPaused", id: app.id, paused: !st.paused }));
+        actions.appendChild(pBtn);
+      }
+      if (st.isNative && st.nativeAvailable) {
+        const pop = document.createElement("button");
+        pop.className = "btn sm";
+        pop.textContent = "Pop Out";
+        pop.addEventListener("click", () => { closeAllOverlays(); send({ type: "launchNativeDetached", id: app.id }); });
+        actions.appendChild(pop);
+      }
+      if (st.running) {
+        const closeBtn = document.createElement("button");
+        closeBtn.className = "btn danger sm";
+        closeBtn.textContent = "Close";
+        closeBtn.addEventListener("click", () => send({ type: "closeApp", id: app.id }));
+        actions.appendChild(closeBtn);
+      }
+      head.append(ico, title, actions);
+
+      const sliderRow = document.createElement("div");
+      sliderRow.className = "app-vol-slider";
+      const slider = document.createElement("input");
+      slider.type = "range";
+      slider.className = "slider";
+      slider.min = "0";
+      slider.max = "100";
+      slider.value = String(st.volume);
+      slider.style.setProperty("--slider-color", app.accent || state.settings.accent);
+      const pct = document.createElement("span");
+      pct.textContent = (st.muted ? 0 : st.volume) + "%";
+      slider.addEventListener("input", () => {
+        const v = Number(slider.value);
+        pct.textContent = v + "%";
+        st.volume = v;
+        send({ type: "setAppVolume", id: app.id, volume: v, muted: v === 0 });
+      });
+      sliderRow.append(slider, pct);
+      card.append(head, sliderRow);
+
+      if (!st.isNative) {
+        const bgRow = document.createElement("div");
+        bgRow.className = "s-row";
+        bgRow.innerHTML = '<div class="info"><span style="font-size:11.5px">Background behavior</span></div>';
+        const seg = document.createElement("div");
+        seg.className = "seg";
+        [["global", "Global"], ["keep", "Red Dot"], ["pause", "Pause"]].forEach(([val, label]) => {
+          const b = document.createElement("button");
+          b.textContent = label;
+          b.className = (st.backgroundMode || "global") === val ? "active" : "";
+          b.addEventListener("click", () => send({ type: "setSettings", patch: { appBackgroundModes: { [app.id]: val } } }));
+          seg.appendChild(b);
+        });
+        bgRow.appendChild(seg);
+        card.appendChild(bgRow);
+      }
+      appsList.appendChild(card);
+    });
+
+    const dataList = $("#s-data-list");
+    dataList.textContent = "";
+    state.apps.forEach((app) => {
+      const st = statusOf(app.id);
+      if (st.isNative) return;
+      const card = document.createElement("div");
+      card.className = "s-card";
+      const row = document.createElement("div");
+      row.className = "s-row";
+      const info = document.createElement("div");
+      info.className = "info";
+      info.innerHTML = "<strong>" + app.name + "</strong><span>" +
+        (st.hasData ? (st.dataBytes ? "Saved session · " + fmtBytes(st.dataBytes) : "Saved session · scanning size…") : "No saved session yet") +
+        "</span>";
+      const btn = document.createElement("button");
+      btn.className = "btn danger sm";
+      btn.textContent = "Clear";
+      btn.disabled = !st.hasData;
+      btn.addEventListener("click", () => send({ type: "clearAppData", id: app.id }));
+      row.append(info, btn);
+      card.appendChild(row);
+      dataList.appendChild(card);
+    });
+  }
+
+  /* ---------------- overlays ---------------- */
+
+  function anyOverlayOpen() {
+    return $("#palette").classList.contains("open") ||
+           $("#settings").classList.contains("open") ||
+           $("#vol-pop").classList.contains("open");
+  }
+  function syncOverlayToHost() { send({ type: "overlay", open: anyOverlayOpen() }); }
+
+  function closeAllOverlays() {
+    const was = anyOverlayOpen();
+    $("#palette").classList.remove("open");
+    $("#settings").classList.remove("open");
+    $("#vol-pop").classList.remove("open");
+    if (was) syncOverlayToHost();
+  }
+
+  function openPalette(open) {
+    if (open) {
+      $("#settings").classList.remove("open");
+      $("#vol-pop").classList.remove("open");
+      $("#palette").classList.add("open");
+      $("#palette-input").value = "";
+      state.paletteIndex = 0;
+      renderPalette("");
+      syncOverlayToHost();
+      setTimeout(() => $("#palette-input").focus(), 20);
+    } else closeAllOverlays();
+  }
+
+  function openSettings(open, tab) {
+    if (open) {
+      $("#palette").classList.remove("open");
+      $("#vol-pop").classList.remove("open");
+      if (tab) setSettingsTab(tab);
+      $("#settings").classList.add("open");
+      renderSettingsPanels();
+      syncOverlayToHost();
+      if (state.settingsTab === "data") send({ type: "refreshDataSizes" });
+    } else closeAllOverlays();
+  }
+
+  function openVolPop(open) {
+    const app = state.apps.find((a) => a.id === state.active);
+    if (open && app) {
+      $("#palette").classList.remove("open");
+      $("#settings").classList.remove("open");
+      const st = statusOf(app.id);
+      $("#vol-app-name").textContent = app.name;
+      $("#pop-app-pct").textContent = (st.muted ? 0 : st.volume) + "%";
+      $("#pop-mute-btn").textContent = st.muted ? "Unmute" : "Mute";
+      $("#pop-mute-btn").classList.toggle("danger", st.muted);
+      const as = $("#pop-app-slider");
+      as.value = st.volume;
+      as.style.setProperty("--slider-color", app.accent || state.settings.accent);
+      const mv = state.settings.masterVolume ?? 100;
+      $("#pop-master-pct").textContent = mv + "%";
+      $("#pop-master-slider").value = mv;
+      $("#vol-pop").classList.add("open");
+      syncOverlayToHost();
+    } else closeAllOverlays();
+  }
+
+  function setSettingsTab(tab) {
+    state.settingsTab = tab;
+    const labels = { general: "General", apps: "Apps & Volume", appearance: "Appearance", data: "Cookies & Data", about: "About" };
+    $("#s-title").textContent = labels[tab] || "Settings";
+    document.querySelectorAll(".s-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+    document.querySelectorAll(".s-panel").forEach((p) => p.classList.toggle("active", p.dataset.panel === tab));
+    if (tab === "data") send({ type: "refreshDataSizes" });
+  }
+
+  /* ---------------- palette ---------------- */
+
+  function paletteItems(query) {
+    const q = query.trim().toLowerCase();
+    const items = [];
+    if (!q || "home start apps".includes(q)) items.push({ home: true });
+    if (!q || "settings volume cookies theme appearance".includes(q)) items.push({ settings: true });
+    state.apps.forEach((app) => {
+      if (!q || app.name.toLowerCase().includes(q) || app.id.includes(q)) items.push({ app });
+    });
+    return items;
+  }
+
+  function renderPalette(query) {
+    const items = paletteItems(query);
+    if (state.paletteIndex >= items.length) state.paletteIndex = 0;
+    const list = $("#palette-list");
+    list.textContent = "";
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "palette-empty";
+      empty.textContent = "No matches";
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach((item, i) => {
+      const btn = document.createElement("button");
+      btn.className = "palette-item" + (i === state.paletteIndex ? " sel" : "");
+      const ico = document.createElement("span");
+      ico.className = "ico";
+      const lbl = document.createElement("span");
+      lbl.className = "lbl";
+      const hint = document.createElement("small");
+
+      if (item.home) {
+        ico.style.setProperty("--item-accent", state.settings.accent);
+        ico.innerHTML = HOME_ICON;
+        lbl.textContent = "Home";
+        hint.textContent = "Launcher";
+        btn.addEventListener("click", () => { openPalette(false); send({ type: "home" }); });
+      } else if (item.settings) {
+        ico.style.setProperty("--item-accent", "#34343e");
+        ico.innerHTML = GEAR_ICON;
+        lbl.textContent = "Settings";
+        hint.textContent = "Customize";
+        btn.addEventListener("click", () => openSettings(true, "general"));
+      } else {
+        const app = item.app;
+        const st = statusOf(app.id);
+        ico.style.setProperty("--item-accent", app.accent || state.settings.accent);
+        setIcon(ico, app);
+        lbl.textContent = app.name;
+        hint.textContent = state.active === app.id ? "Active" : statusLabel(st);
+        if (st.running && st.paused) hint.classList.add("paused");
+        else if (st.running) hint.classList.add("live");
+        btn.addEventListener("click", () => { openPalette(false); send({ type: "open", id: app.id }); });
+      }
+      btn.append(ico, lbl, hint);
+      list.appendChild(btn);
+    });
+    const sel = list.querySelector(".sel");
+    if (sel) sel.scrollIntoView({ block: "nearest" });
+  }
+
+  /* ---------------- host events ---------------- */
+
+  function ingestStatusList(list) {
+    if (!Array.isArray(list)) return;
+    const next = {};
+    list.forEach((item) => { next[item.id] = item; });
+    state.status = next;
+  }
+
+  window.hez = {
+    on(event) {
+      switch (event.type) {
+        case "state":
+          state.apps = event.catalog || [];
+          state.settings = Object.assign({}, state.settings, event.settings || {});
+          state.active = event.active || null;
+          state.version = event.version || state.version;
+          ingestStatusList(event.appStatus);
+          if (!state.active) { state.error = null; state.nativeNotice = null; }
+          if (event.platform) document.body.dataset.platform = event.platform;
+          renderAll();
+          syncBlockToggle();
+          break;
+        case "appsStatus":
+          ingestStatusList(event.apps);
+          updateRailStates();
+          updateHomeStates();
+          renderCrumbs();
+          renderChromeControls();
+          if ($("#settings").classList.contains("open")) renderSettingsPanels();
+          break;
+        case "active": {
+          const prev = state.active;
+          state.active = event.id || null;
+          state.error = null;
+          state.nativeNotice = null;
+          if (!state.active || state.active !== prev) state.nav = { canBack: false, canForward: false };
+          $("#home").classList.toggle("hidden", !!state.active);
+          updateRailStates();
+          updateHomeStates();
+          renderCrumbs();
+          renderChromeControls();
+          renderError();
+          renderNativeNotice();
+          break;
+        }
+        case "loadError":
+          state.error = { id: event.id, name: event.name };
+          renderError();
+          break;
+        case "nativeNotice":
+          state.nativeNotice = { id: event.id, name: event.name, mode: event.mode, message: event.message };
+          renderNativeNotice();
+          break;
+        case "nav":
+          state.nav = { canBack: !!event.canBack, canForward: !!event.canForward };
+          renderCrumbs();
+          renderChromeControls();
+          break;
+        case "stats":
+          $("#blocked").textContent = (event.blocked || 0).toLocaleString();
+          $("#rule-count").textContent = (event.hosts || 0).toLocaleString() + " blocked domains · " + (event.blockAds ? "on" : "off");
+          state.settings.blockAds = !!event.blockAds;
+          syncBlockToggle();
+          break;
+        case "toast":
+          toast(event.message);
+          break;
+      }
+    },
+    resized() { measure(true); },
+    palette() { openPalette(true); },
+    settings() { openSettings(true); },
+  };
+
+  /* ---------------- bounds handshake ---------------- */
+
+  let lastBounds = "";
+  function measure(force) {
+    const el = $("#content");
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const key = [r.left, r.top, r.width, r.height].map((n) => Math.round(n)).join(",");
+    if (!force && key === lastBounds) return;
+    lastBounds = key;
+    send({ type: "bounds", x: r.left, y: r.top, w: r.width, h: r.height });
+  }
+  new ResizeObserver(() => measure(false)).observe(document.documentElement);
+  window.addEventListener("resize", () => measure(true));
+
+  /* ---------------- events ---------------- */
+
+  $("#brand-home").addEventListener("click", () => send({ type: "home" }));
+  document.querySelectorAll(".winbtn").forEach((btn) => {
+    btn.addEventListener("click", (e) => { e.stopPropagation(); send({ type: "win", action: btn.dataset.win }); });
+  });
+  document.querySelectorAll(".navbtn[data-nav]").forEach((btn) => {
+    btn.addEventListener("click", () => send({ type: "nav", action: btn.dataset.nav }));
+  });
+  $("#btn-pause-app").addEventListener("click", () => {
+    if (!state.active) return;
+    send({ type: "setAppPaused", id: state.active, paused: !statusOf(state.active).paused });
+  });
+  $("#btn-vol-pop").addEventListener("click", () => openVolPop(!$("#vol-pop").classList.contains("open")));
+  $("#btn-close-app").addEventListener("click", () => { if (state.active) send({ type: "closeApp", id: state.active }); });
+
+  $("#err-retry").addEventListener("click", () => send({ type: "nav", action: "reload" }));
+  $("#err-home").addEventListener("click", () => send({ type: "home" }));
+  $("#native-reopen").addEventListener("click", () => { if (state.active) send({ type: "open", id: state.active }); });
+  $("#native-detach").addEventListener("click", () => { if (state.active) send({ type: "launchNativeDetached", id: state.active }); });
+  $("#native-home").addEventListener("click", () => send({ type: "home" }));
+
+  $("#titlebar").addEventListener("mousedown", (e) => {
+    if (e.target.closest(".winbtn, .navbtn, .brand") || e.button !== 0) return;
+    send({ type: "win", action: "drag" });
+  });
+  $("#titlebar").addEventListener("dblclick", (e) => {
+    if (e.target.closest(".winbtn, .navbtn, .brand")) return;
+    send({ type: "win", action: "max" });
+  });
+
+  function syncBlockToggle() { $("#toggle-block").classList.toggle("on", !!state.settings.blockAds); }
+  $("#toggle-block").addEventListener("click", () => {
+    state.settings.blockAds = !state.settings.blockAds;
+    syncBlockToggle();
+    send({ type: "setSettings", patch: { blockAds: state.settings.blockAds } });
+  });
+
+  document.querySelectorAll(".s-tab").forEach((b) => b.addEventListener("click", () => setSettingsTab(b.dataset.tab)));
+  $("#s-close").addEventListener("click", () => openSettings(false));
+  $("#settings").addEventListener("mousedown", (e) => { if (e.target === $("#settings")) openSettings(false); });
+  $("#palette").addEventListener("mousedown", (e) => { if (e.target === $("#palette")) openPalette(false); });
+  $("#vol-pop").addEventListener("mousedown", (e) => { if (e.target === $("#vol-pop")) openVolPop(false); });
+
+  $("#s-block-ads").addEventListener("click", () => send({ type: "setSettings", patch: { blockAds: !state.settings.blockAds } }));
+  $("#s-isolate").addEventListener("click", () => send({ type: "setSettings", patch: { isolateApps: !state.settings.isolateApps } }));
+  $("#s-anim").addEventListener("click", () => send({ type: "setSettings", patch: { animations: !(state.settings.animations !== false) } }));
+  $("#s-compact").addEventListener("click", () => {
+    send({ type: "setSettings", patch: { compactRail: !state.settings.compactRail } });
+    setTimeout(() => measure(true), 200);
+  });
+  document.querySelectorAll("#s-bg-mode button").forEach((b) => {
+    b.addEventListener("click", () => send({ type: "setSettings", patch: { backgroundMode: b.dataset.val } }));
+  });
+
+  $("#s-master-slider").addEventListener("input", (e) => {
+    const v = Number(e.target.value);
+    state.settings.masterVolume = v;
+    $("#s-master-pct").textContent = v + "%";
+    send({ type: "setMasterVolume", volume: v });
+  });
+  $("#pop-master-slider").addEventListener("input", (e) => {
+    const v = Number(e.target.value);
+    state.settings.masterVolume = v;
+    $("#pop-master-pct").textContent = v + "%";
+    send({ type: "setMasterVolume", volume: v });
+  });
+  $("#pop-app-slider").addEventListener("input", (e) => {
+    if (!state.active) return;
+    const v = Number(e.target.value);
+    $("#pop-app-pct").textContent = v + "%";
+    send({ type: "setAppVolume", id: state.active, volume: v, muted: v === 0 });
+  });
+  $("#pop-mute-btn").addEventListener("click", () => {
+    if (!state.active) return;
+    const st = statusOf(state.active);
+    const m = !st.muted;
+    $("#pop-mute-btn").textContent = m ? "Unmute" : "Mute";
+    $("#pop-mute-btn").classList.toggle("danger", m);
+    $("#pop-app-pct").textContent = (m ? 0 : st.volume) + "%";
+    send({ type: "setAppVolume", id: state.active, volume: st.volume, muted: m });
+  });
+
+  $("#s-zoom-slider").addEventListener("input", (e) => {
+    const v = Number(e.target.value);
+    $("#s-zoom-pct").textContent = v + "%";
+    send({ type: "setSettings", patch: { zoomPercent: v } });
+  });
+  $("#s-zoom-reset").addEventListener("click", () => send({ type: "setSettings", patch: { zoomPercent: 100 } }));
+  $("#s-open-folder").addEventListener("click", () => send({ type: "openDataFolder" }));
+  $("#s-clear-all").addEventListener("click", () => send({ type: "clearAllData" }));
+
+  $("#palette-input").addEventListener("input", (e) => { state.paletteIndex = 0; renderPalette(e.target.value); });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      openPalette(!$("#palette").classList.contains("open"));
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === ",") {
+      e.preventDefault();
+      openSettings(!$("#settings").classList.contains("open"));
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key >= "1" && e.key <= "9") {
+      const idx = parseInt(e.key, 10) - 1;
+      if (state.apps[idx]) { e.preventDefault(); closeAllOverlays(); send({ type: "open", id: state.apps[idx].id }); }
+      return;
+    }
+    if (e.key === "Escape" && anyOverlayOpen()) { closeAllOverlays(); return; }
+    if (!$("#palette").classList.contains("open")) return;
+    const items = $("#palette-list").querySelectorAll(".palette-item");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!items.length) return;
+      state.paletteIndex = (state.paletteIndex + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      renderPalette($("#palette-input").value);
+    } else if (e.key === "Enter") {
+      const item = items[state.paletteIndex];
+      if (item) item.click();
+    }
+  });
+
+  function toast(message) {
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = message;
+    $("#toasts").appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  renderAll();
+  measure(true);
+  send({ type: "boot" });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b9aff"/>
+      <stop offset="0.5" stop-color="#5865f2"/>
+      <stop offset="1" stop-color="#2e30a8"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="0.22" cy="0.14" r="0.82">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.36"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <style>
+      @keyframes play-pulse {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.12); opacity: 0.92; }
+      }
+      @keyframes sheen {
+        0%, 100% { opacity: 0.28; }
+        50% { opacity: 0.48; }
+      }
+      .play-mark {
+        animation: play-pulse 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        transform-origin: 33px 32px;
+      }
+      .gloss {
+        animation: sheen 4s ease-in-out infinite;
+      }
+    </style>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <rect class="gloss" width="64" height="64" rx="16" fill="url(#shine)"/>
+  <path d="M17 15h8.5v12.5h13V15H47v34h-8.5V36.5h-13V49H17z" fill="#ffffff" fill-opacity="0.18"/>
+  <rect x="17" y="15" width="8.5" height="34" rx="2.4" fill="#ffffff"/>
+  <rect x="38.5" y="15" width="8.5" height="34" rx="2.4" fill="#ffffff"/>
+  <path class="play-mark" d="M25.5 24.5L41 32L25.5 39.5Z" fill="#ffffff" filter="url(#glow)"/>
+</svg>

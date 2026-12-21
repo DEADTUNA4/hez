@@ -1,0 +1,13 @@
+[package]
+name = "hezflix-windows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Hez for Windows"
+
+[[bin]]
+name = "hez"
+path = "src/main.rs"
+
+[dependencies]
+hez-core = { workspace = true }
