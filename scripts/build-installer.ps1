@@ -1,5 +1,7 @@
 param(
-    [string]$Version = "0.0.1"
+    [string]$Version = "0.0.2",
+    [string]$TargetDir,
+    [string]$AeriSourceDir
 )
 
 $ErrorActionPreference = "Stop"
@@ -32,7 +34,10 @@ if (-not $wixBin) {
 if (-not $wixBin) { throw "WiX Toolset v3 was not found." }
 $env:PATH = "$wixBin;$env:PATH"
 
-& (Join-Path $PSScriptRoot "package-windows.ps1")
+$packageArgs = @{}
+if ($TargetDir) { $packageArgs.TargetDir = $TargetDir }
+if ($AeriSourceDir) { $packageArgs.AeriSourceDir = $AeriSourceDir }
+& (Join-Path $PSScriptRoot "package-windows.ps1") @packageArgs
 if ($LASTEXITCODE -ne 0) { throw "Windows package build failed." }
 
 New-Item -ItemType Directory -Path $downloads -Force | Out-Null

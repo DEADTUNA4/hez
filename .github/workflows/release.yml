@@ -27,4 +27,4 @@ jobs:
             "website/downloads/Hez-Setup-$version.msi" `
             "website/downloads/Hez-Windows-$version.zip" `
             --title "Hez $version" `
-            --notes "Hez $version for Windows. The installer and portable package are both included."
+            --notes "Hez $version for Windows. Includes the embedded Aeri player, YouTube Music, GitHub-connected update checks, and both installer and portable packages."

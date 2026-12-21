@@ -46,23 +46,57 @@ extern "system" {
     fn IsWindowVisible(hwnd: Hwnd) -> Bool;
     fn IsWindow(hwnd: Hwnd) -> Bool;
     fn GetWindow(hwnd: Hwnd, cmd: u32) -> Hwnd;
+    fn GetParent(hwnd: Hwnd) -> Hwnd;
     fn GetWindowLongPtrW(hwnd: Hwnd, index: i32) -> isize;
     fn SetWindowLongPtrW(hwnd: Hwnd, index: i32, new_long: isize) -> isize;
+    fn GetLastError() -> u32;
+    fn SetLastError(error: u32);
     fn SetParent(child: Hwnd, new_parent: Hwnd) -> Hwnd;
-    fn SetWindowPos(
-        hwnd: Hwnd,
-        after: Hwnd,
-        x: i32,
-        y: i32,
-        cx: i32,
-        cy: i32,
-        flags: u32,
-    ) -> Bool;
+    fn SetWindowPos(hwnd: Hwnd, after: Hwnd, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> Bool;
     fn ShowWindow(hwnd: Hwnd, cmd_show: i32) -> Bool;
     fn PostMessageW(hwnd: Hwnd, msg: u32, wparam: usize, lparam: isize) -> Bool;
     fn SetFocus(hwnd: Hwnd) -> Hwnd;
     fn SetForegroundWindow(hwnd: Hwnd) -> Bool;
     fn GetWindowRect(hwnd: Hwnd, rect: *mut [i32; 4]) -> Bool;
+}
+
+fn set_window_long(hwnd: Hwnd, index: i32, value: isize) -> std::io::Result<()> {
+    unsafe {
+        SetLastError(0);
+        let previous = SetWindowLongPtrW(hwnd, index, value);
+        let error = GetLastError();
+        if previous == 0 && error != 0 {
+            return Err(std::io::Error::from_raw_os_error(error as i32));
+        }
+    }
+    Ok(())
+}
+
+fn set_parent(hwnd: Hwnd, parent: Hwnd) -> std::io::Result<()> {
+    unsafe {
+        SetLastError(0);
+        let previous = SetParent(hwnd, parent);
+        let error = GetLastError();
+        if previous == 0 && error != 0 {
+            return Err(std::io::Error::from_raw_os_error(error as i32));
+        }
+    }
+    Ok(())
+}
+
+fn set_position(
+    hwnd: Hwnd,
+    after: Hwnd,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    flags: u32,
+) -> std::io::Result<()> {
+    if unsafe { SetWindowPos(hwnd, after, x, y, w.max(1), h.max(1), flags) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 struct FindCtx {
@@ -125,6 +159,11 @@ pub struct NativeApp {
     pub hwnd: Option<Hwnd>,
     pub embedded: bool,
     pub detached: bool,
+    original_style: Option<isize>,
+    original_ex_style: Option<isize>,
+    original_parent: Option<Hwnd>,
+    embedded_parent: Option<Hwnd>,
+    original_bounds: Option<[i32; 4]>,
 }
 
 impl NativeApp {
@@ -141,6 +180,11 @@ impl NativeApp {
             hwnd: None,
             embedded: false,
             detached,
+            original_style: None,
+            original_ex_style: None,
+            original_parent: None,
+            embedded_parent: None,
+            original_bounds: None,
         })
     }
 
@@ -148,18 +192,48 @@ impl NativeApp {
         matches!(self.child.try_wait(), Ok(None))
     }
 
-    pub fn attach_hwnd(&mut self, hwnd: Hwnd, parent: &Window, x: i32, y: i32, w: i32, h: i32, visible: bool) {
+    pub fn attach_hwnd(
+        &mut self,
+        hwnd: Hwnd,
+        parent: &Window,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        visible: bool,
+    ) -> std::io::Result<()> {
         self.hwnd = Some(hwnd);
         if self.detached {
             unsafe {
                 ShowWindow(hwnd, SW_SHOW);
                 SetForegroundWindow(hwnd);
             }
-            return;
+            return Ok(());
         }
         let parent_hwnd = parent.hwnd() as Hwnd;
-        unsafe {
-            let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+        if self.embedded {
+            set_position(
+                hwnd,
+                HWND_TOP,
+                x,
+                y,
+                w,
+                h,
+                SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            )?;
+        } else {
+            if self.original_style.is_none() {
+                let mut bounds = [0i32; 4];
+                if unsafe { GetWindowRect(hwnd, &mut bounds) } == 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                self.original_style = Some(unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) });
+                self.original_ex_style = Some(unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) });
+                self.original_parent = Some(unsafe { GetParent(hwnd) });
+                self.original_bounds = Some(bounds);
+            }
+
+            let style = unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) };
             let cleaned = (style
                 & !(WS_POPUP
                     | WS_CAPTION
@@ -170,28 +244,161 @@ impl NativeApp {
                     | WS_BORDER))
                 | WS_CHILD
                 | WS_CLIPSIBLINGS;
-            SetWindowLongPtrW(hwnd, GWL_STYLE, cleaned);
-
-            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            let cleaned_ex = ex & !(WS_EX_APPWINDOW | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME);
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, cleaned_ex);
-
-            SetParent(hwnd, parent_hwnd);
-            SetWindowPos(
+            let ex = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+            let cleaned_ex =
+                ex & !(WS_EX_APPWINDOW | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME);
+            set_window_long(hwnd, GWL_STYLE, cleaned)?;
+            if let Err(error) = set_window_long(hwnd, GWL_EXSTYLE, cleaned_ex) {
+                if let Some(original) = self.original_style {
+                    let _ = set_window_long(hwnd, GWL_STYLE, original);
+                }
+                return Err(error);
+            }
+            if let Err(error) = set_parent(hwnd, parent_hwnd) {
+                if let Some(original) = self.original_style {
+                    let _ = set_window_long(hwnd, GWL_STYLE, original);
+                }
+                if let Some(original) = self.original_ex_style {
+                    let _ = set_window_long(hwnd, GWL_EXSTYLE, original);
+                }
+                return Err(error);
+            }
+            if let Err(error) = set_position(
                 hwnd,
                 HWND_TOP,
                 x,
                 y,
-                w.max(1),
-                h.max(1),
+                w,
+                h,
                 SWP_NOACTIVATE | SWP_FRAMECHANGED,
-            );
+            ) {
+                if let Some(original) = self.original_parent {
+                    let _ = set_parent(hwnd, original);
+                }
+                if let Some(original) = self.original_style {
+                    let _ = set_window_long(hwnd, GWL_STYLE, original);
+                }
+                if let Some(original) = self.original_ex_style {
+                    let _ = set_window_long(hwnd, GWL_EXSTYLE, original);
+                }
+                return Err(error);
+            }
+            self.embedded_parent = Some(parent_hwnd);
+        }
+        unsafe {
             ShowWindow(hwnd, if visible { SW_SHOW } else { SW_HIDE });
             if visible {
                 SetFocus(hwnd);
             }
         }
         self.embedded = true;
+        Ok(())
+    }
+
+    pub fn set_mode(
+        &mut self,
+        detached: bool,
+        parent: &Window,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        visible: bool,
+    ) -> std::io::Result<()> {
+        if detached {
+            if self.embedded {
+                self.detach_hwnd()?;
+            } else if let Some(hwnd) = self.hwnd {
+                unsafe {
+                    ShowWindow(hwnd, SW_SHOW);
+                    SetForegroundWindow(hwnd);
+                }
+            }
+            self.detached = true;
+            return Ok(());
+        }
+
+        let was_detached = self.detached;
+        self.detached = false;
+        if let Some(hwnd) = self.hwnd {
+            if let Err(error) = self.attach_hwnd(hwnd, parent, x, y, w, h, visible) {
+                self.detached = was_detached;
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+
+    fn detach_hwnd(&mut self) -> std::io::Result<()> {
+        let Some(hwnd) = self.hwnd else {
+            return Ok(());
+        };
+        if unsafe { IsWindow(hwnd) } == 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "Aeri window no longer exists",
+            ));
+        }
+
+        let parent = self.original_parent.unwrap_or(0);
+        let style = self.original_style.ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Original Aeri window style is unavailable",
+            )
+        })?;
+        let ex_style = self.original_ex_style.ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Original Aeri window style is unavailable",
+            )
+        })?;
+        let bounds = self.original_bounds.ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Original Aeri window bounds are unavailable",
+            )
+        })?;
+        let embedded_style = unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) };
+        let embedded_ex_style = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+
+        set_parent(hwnd, parent)?;
+        if let Err(error) = set_window_long(hwnd, GWL_STYLE, style) {
+            if let Some(embedded_parent) = self.embedded_parent {
+                let _ = set_parent(hwnd, embedded_parent);
+            }
+            return Err(error);
+        }
+        if let Err(error) = set_window_long(hwnd, GWL_EXSTYLE, ex_style) {
+            if let Some(embedded_parent) = self.embedded_parent {
+                let _ = set_parent(hwnd, embedded_parent);
+            }
+            let _ = set_window_long(hwnd, GWL_STYLE, embedded_style);
+            return Err(error);
+        }
+        if let Err(error) = set_position(
+            hwnd,
+            HWND_TOP,
+            bounds[0],
+            bounds[1],
+            bounds[2] - bounds[0],
+            bounds[3] - bounds[1],
+            SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        ) {
+            if let Some(embedded_parent) = self.embedded_parent {
+                let _ = set_parent(hwnd, embedded_parent);
+            }
+            let _ = set_window_long(hwnd, GWL_STYLE, embedded_style);
+            let _ = set_window_long(hwnd, GWL_EXSTYLE, embedded_ex_style);
+            return Err(error);
+        }
+        unsafe {
+            ShowWindow(hwnd, SW_SHOW);
+            SetForegroundWindow(hwnd);
+        }
+        self.embedded = false;
+        self.embedded_parent = None;
+        Ok(())
     }
 
     pub fn set_bounds(&self, x: i32, y: i32, w: i32, h: i32) {
@@ -201,15 +408,7 @@ impl NativeApp {
         if let Some(hwnd) = self.hwnd {
             unsafe {
                 if IsWindow(hwnd) != 0 {
-                    SetWindowPos(
-                        hwnd,
-                        HWND_TOP,
-                        x,
-                        y,
-                        w.max(1),
-                        h.max(1),
-                        SWP_NOACTIVATE,
-                    );
+                    SetWindowPos(hwnd, HWND_TOP, x, y, w.max(1), h.max(1), SWP_NOACTIVATE);
                 }
             }
         }

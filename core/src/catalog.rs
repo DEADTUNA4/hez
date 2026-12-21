@@ -6,7 +6,7 @@ const DEFAULT_CATALOG: &str = include_str!("../../apps/catalog.json");
 impl Catalog {
     /// Bundled catalog, overlaid with the user's editable copy when present.
     /// Older user copies are gently upgraded so new bundled icons (like YouTube)
-    /// and the native Music app appear automatically without clobbering custom apps.
+    /// and native apps (like Aeri) appear without clobbering custom apps.
     pub fn load(paths: &Paths) -> Self {
         let bundled: Catalog = serde_json::from_str(DEFAULT_CATALOG).unwrap_or(Catalog {
             version: 1,
@@ -98,4 +98,21 @@ fn slug(name: &str) -> String {
         }
     }
     out.trim_matches('-').to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Catalog, DEFAULT_CATALOG};
+
+    #[test]
+    fn bundled_catalog_exposes_aeri_as_a_native_app() {
+        let catalog: Catalog =
+            serde_json::from_str(DEFAULT_CATALOG).expect("valid bundled catalog");
+        let aeri = catalog
+            .get("aeri")
+            .expect("Aeri should be available in the app catalog");
+
+        assert!(aeri.is_native());
+        assert_eq!(aeri.native_exe.as_deref(), Some("ytm-rs.exe"));
+    }
 }

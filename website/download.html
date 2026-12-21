@@ -36,9 +36,9 @@
     <article class="dl-card win">
       <span class="tag ready">Ready · Windows 10 / 11 (x64)</span>
       <h3>Windows Setup (.msi)</h3>
-      <p>Installs Hez for your user account with Start Menu and Desktop shortcuts and clean uninstall. Includes uBlock Origin Lite and dedicated YouTube Music.</p>
+      <p>Installs Hez for your user account with Start Menu and Desktop shortcuts and clean uninstall. Includes the embedded Aeri player, YouTube Music, and uBlock Origin Lite.</p>
       <div class="btn-row">
-        <a class="btn primary" href="downloads/Hez-Setup-0.0.1.msi" download>Download Setup</a>
+        <a class="btn primary" href="https://github.com/DEADTUNA4/hez/releases/latest/download/Hez-Setup-0.0.2.msi">Download Setup</a>
       </div>
       <span class="dl-meta">No admin prompt required · Installs to %LOCALAPPDATA%\Programs\Hez</span>
     </article>
@@ -48,7 +48,7 @@
       <h3>Windows Portable (.zip)</h3>
       <p>Extract anywhere and run <code>hez.exe</code>. App cookies and data stay in the Hez application data folder.</p>
       <div class="btn-row">
-        <a class="btn" href="downloads/Hez-Windows-0.0.1.zip" download>Download .zip</a>
+        <a class="btn" href="https://github.com/DEADTUNA4/hez/releases/latest/download/Hez-Windows-0.0.2.zip">Download .zip</a>
       </div>
       <span class="dl-meta">Includes LICENSE and GPL-3.0 third-party notices</span>
     </article>
@@ -71,16 +71,15 @@
 cd hez
 .\scripts\setup.ps1
 .\scripts\package-windows.ps1
-# Optional: build Hez-Setup-0.0.1.msi (requires WiX Toolset v3)
+# Optional: build Hez-Setup-0.0.2.msi (requires WiX Toolset v3)
 .\scripts\build-installer.ps1</code></pre>
   </section>
 
   <div class="license-box">
     <h3>Licensing note</h3>
     <p>
-      Hez is released under the MIT License. The Windows packages also include two separate,
-      unmodified GPL-3.0 programs alongside <code>hez.exe</code>:
-      uBlock Origin Lite is GPL-3.0. Its full license text is bundled in the package.
+      Hez is released under the MIT License. The Windows packages include Aeri and uBlock Origin Lite,
+      which are separate GPL-3.0 programs alongside <code>hez.exe</code>. Their full license texts are bundled.
     </p>
   </div>
 </main>

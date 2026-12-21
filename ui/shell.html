@@ -441,6 +441,17 @@
   }
   .overlay.open { opacity: 1; pointer-events: auto; }
 
+  .update-dialog-card {
+    width: min(440px, 90vw); padding: 22px;
+    background: var(--bg-surface); border: 1px solid var(--line-strong);
+    border-radius: 12px; box-shadow: 0 24px 80px rgba(0,0,0,.4);
+    transform: translateY(8px) scale(.98); transition: transform .18s var(--ease);
+  }
+  #update-dialog.open .update-dialog-card { transform: translateY(0) scale(1); }
+  .update-dialog-card h2 { margin: 8px 0; color: var(--text-strong); font-size: 19px; }
+  .update-dialog-card p { color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .update-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
   #vol-pop { align-items: flex-start; justify-content: flex-end; padding: 44px 16px 0 0; }
   .vol-card {
     width: 290px; background: var(--bg-surface); border: 1px solid var(--line-strong);
@@ -693,11 +704,12 @@
 
       <div id="native-notice">
         <div class="native-eq"><i></i><i></i><i></i><i></i></div>
-        <h1 id="native-title">Music</h1>
-        <p id="native-text">Starting YouTube Music…</p>
+        <h1 id="native-title">Aeri</h1>
+        <p id="native-text">Starting Aeri…</p>
         <div class="err-actions">
-          <button class="btn primary" id="native-reopen">Open Music</button>
+          <button class="btn primary" id="native-reopen">Open Aeri</button>
           <button class="btn" id="native-detach">Open in Separate Window</button>
+          <button class="btn" id="native-embed">Embed in Hez</button>
           <button class="btn" id="native-home">Back to Home</button>
         </div>
       </div>
@@ -871,11 +883,23 @@
               <div class="about-logo"></div>
               <div>
                 <h3>Hez <span id="about-ver" style="font-size:13px;color:var(--muted);font-weight:600"></span></h3>
-                <p>Native desktop shell built with Rust, C++ ad filtering, isolated sessions, and YouTube Music.</p>
+                <p>Native desktop shell built with Rust, C++ ad filtering, isolated sessions, YouTube Music, and Aeri.</p>
               </div>
             </div>
             <div class="s-card">
-              <div class="s-row"><div class="info"><strong>Licenses</strong><span>Hez is MIT licensed. YouTube Music is loaded through YouTube's official web app. uBlock Origin Lite is GPL-3.0 and distributed separately with its full license.</span></div></div>
+              <div class="s-row"><div class="info"><strong>Licenses</strong><span>Hez is MIT licensed. YouTube Music is loaded through YouTube's official web app. Aeri and uBlock Origin Lite are GPL-3.0; their full licenses are included with the Windows package.</span></div></div>
+            </div>
+            <div class="s-card">
+              <div class="s-row">
+                <div class="info">
+                  <strong>Software updates</strong>
+                  <span id="update-status">Checking for updates…</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button class="btn sm" id="s-update-check">Check for updates</button>
+                  <button class="btn primary sm" id="s-update-install" style="display:none">Install update</button>
+                </div>
+              </div>
             </div>
             <div class="s-card">
               <strong style="font-size:13px;color:var(--text-strong)">Shortcuts</strong>
@@ -888,6 +912,18 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="update-dialog" class="overlay">
+    <div class="update-dialog-card">
+      <span class="eyebrow">UPDATE AVAILABLE</span>
+      <h2>Hez <span id="update-dialog-version"></span></h2>
+      <p id="update-dialog-message">A newer version of Hez is ready.</p>
+      <div class="update-dialog-actions">
+        <button class="btn" id="update-later">Later</button>
+        <button class="btn primary" id="update-install">Install update</button>
       </div>
     </div>
   </div>
@@ -926,8 +962,9 @@
     active: null,
     error: null,
     nativeNotice: null,
+    update: { status: "idle", currentVersion: "0.0.2", latestVersion: null, message: null },
     nav: { canBack: false, canForward: false },
-    version: "0.0.1",
+    version: "0.0.2",
     paletteIndex: 0,
     settingsTab: "general",
     builtForApps: "",
@@ -991,7 +1028,7 @@
     document.documentElement.style.setProperty("--accent", state.settings.accent || "#4f6ef7");
     document.body.classList.toggle("no-anim", state.settings.animations === false);
     document.body.classList.toggle("compact-rail", !!state.settings.compactRail);
-    $("#about-ver").textContent = "v" + (state.version || "0.0.1");
+    $("#about-ver").textContent = "v" + (state.version || "0.0.2");
   }
 
   /* ---------------- fast incremental DOM builders ---------------- */
@@ -1142,6 +1179,7 @@
       $("#native-text").textContent = n.message;
       $("#native-reopen").style.display = (n.mode === "stopped" || n.mode === "error") ? "inline-flex" : "none";
       $("#native-detach").style.display = (n.mode === "detached" || n.mode === "missing") ? "none" : "inline-flex";
+      $("#native-embed").style.display = n.mode === "detached" ? "inline-flex" : "none";
     }
   }
 
@@ -1217,6 +1255,7 @@
     const zoom = state.settings.zoomPercent ?? 100;
     $("#s-zoom-pct").textContent = zoom + "%";
     $("#s-zoom-slider").value = zoom;
+    renderUpdateStatus();
 
     const themeWrap = $("#s-themes");
     themeWrap.textContent = "";
@@ -1373,7 +1412,8 @@
   function anyOverlayOpen() {
     return $("#palette").classList.contains("open") ||
            $("#settings").classList.contains("open") ||
-           $("#vol-pop").classList.contains("open");
+           $("#vol-pop").classList.contains("open") ||
+           $("#update-dialog").classList.contains("open");
   }
   function syncOverlayToHost() { send({ type: "overlay", open: anyOverlayOpen() }); }
 
@@ -1382,13 +1422,44 @@
     $("#palette").classList.remove("open");
     $("#settings").classList.remove("open");
     $("#vol-pop").classList.remove("open");
+    $("#update-dialog").classList.remove("open");
     if (was) syncOverlayToHost();
+  }
+
+  function renderUpdateStatus() {
+    const update = state.update;
+    const latest = update.latestVersion;
+    $("#update-status").textContent = update.message || (
+      update.status === "available" ? "A new version is ready to install." :
+      update.status === "current" ? "Hez is up to date." :
+      update.status === "checking" ? "Checking for updates…" :
+      update.status === "downloading" ? "Downloading the installer…" :
+      update.status === "unsupported" ? "Updates are available for Windows only." :
+      "Update status is not available."
+    );
+    $("#s-update-check").disabled = update.status === "checking" || update.status === "downloading";
+    const canInstall = !!latest && update.status !== "checking" && update.status !== "downloading";
+    $("#s-update-install").style.display = canInstall ? "inline-flex" : "none";
+    $("#update-install").disabled = update.status === "downloading";
+    $("#update-install").textContent = update.status === "downloading" ? "Downloading…" : "Install update";
+    $("#update-dialog-version").textContent = latest ? "v" + latest : "";
+    $("#update-dialog-message").textContent = update.message || "A newer version of Hez is ready.";
+  }
+
+  function openUpdateDialog() {
+    $("#palette").classList.remove("open");
+    $("#settings").classList.remove("open");
+    $("#vol-pop").classList.remove("open");
+    renderUpdateStatus();
+    $("#update-dialog").classList.add("open");
+    syncOverlayToHost();
   }
 
   function openPalette(open) {
     if (open) {
       $("#settings").classList.remove("open");
       $("#vol-pop").classList.remove("open");
+      $("#update-dialog").classList.remove("open");
       $("#palette").classList.add("open");
       $("#palette-input").value = "";
       state.paletteIndex = 0;
@@ -1402,6 +1473,7 @@
     if (open) {
       $("#palette").classList.remove("open");
       $("#vol-pop").classList.remove("open");
+      $("#update-dialog").classList.remove("open");
       if (tab) setSettingsTab(tab);
       $("#settings").classList.add("open");
       renderSettingsPanels();
@@ -1415,6 +1487,7 @@
     if (open && app) {
       $("#palette").classList.remove("open");
       $("#settings").classList.remove("open");
+      $("#update-dialog").classList.remove("open");
       const st = statusOf(app.id);
       $("#vol-app-name").textContent = app.name;
       $("#pop-app-pct").textContent = (st.muted ? 0 : st.volume) + "%";
@@ -1558,6 +1631,16 @@
           state.nativeNotice = { id: event.id, name: event.name, mode: event.mode, message: event.message };
           renderNativeNotice();
           break;
+        case "updateStatus":
+          state.update = {
+            status: event.status,
+            currentVersion: event.currentVersion,
+            latestVersion: event.latestVersion,
+            message: event.message,
+          };
+          renderUpdateStatus();
+          if (event.status === "available") openUpdateDialog();
+          break;
         case "nav":
           state.nav = { canBack: !!event.canBack, canForward: !!event.canForward };
           renderCrumbs();
@@ -1614,7 +1697,15 @@
   $("#err-home").addEventListener("click", () => send({ type: "home" }));
   $("#native-reopen").addEventListener("click", () => { if (state.active) send({ type: "open", id: state.active }); });
   $("#native-detach").addEventListener("click", () => { if (state.active) send({ type: "launchNativeDetached", id: state.active }); });
+  $("#native-embed").addEventListener("click", () => { if (state.active) send({ type: "launchNativeEmbedded", id: state.active }); });
   $("#native-home").addEventListener("click", () => send({ type: "home" }));
+  $("#s-update-check").addEventListener("click", () => send({ type: "checkForUpdates" }));
+  $("#s-update-install").addEventListener("click", () => send({ type: "installUpdate" }));
+  $("#update-install").addEventListener("click", () => send({ type: "installUpdate" }));
+  $("#update-later").addEventListener("click", () => closeAllOverlays());
+  $("#update-dialog").addEventListener("click", (event) => {
+    if (event.target === $("#update-dialog")) closeAllOverlays();
+  });
 
   $("#titlebar").addEventListener("mousedown", (e) => {
     if (e.target.closest(".winbtn, .navbtn, .brand") || e.button !== 0) return;

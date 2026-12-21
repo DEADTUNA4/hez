@@ -125,7 +125,7 @@ pub struct Settings {
     /// Display/content zoom percentage (75–150).
     #[serde(default = "default_zoom")]
     pub zoom_percent: u16,
-    /// Legacy setting retained for catalog compatibility. Music is now a web app.
+    /// Legacy setting retained for compatibility; Aeri is embedded by default.
     #[serde(default = "yes")]
     pub native_music_embed: bool,
 }
@@ -336,6 +336,9 @@ pub enum Cmd {
     RefreshDataSizes,
     OpenDataFolder,
     LaunchNativeDetached { id: String },
+    LaunchNativeEmbedded { id: String },
+    CheckForUpdates,
+    InstallUpdate,
     Devtools { id: String },
     Quit,
     /// Sent by the in-page guard script when it cancels a request.
@@ -414,6 +417,25 @@ pub enum UiEvent {
     Toast {
         message: String,
     },
+    UpdateStatus {
+        status: String,
+        current_version: String,
+        latest_version: Option<String>,
+        message: Option<String>,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Cmd;
+
+    #[test]
+    fn embedded_native_command_deserializes() {
+        let cmd: Cmd = serde_json::from_str(r#"{"type":"launchNativeEmbedded","id":"aeri"}"#)
+            .expect("valid embedded-native command");
+
+        assert!(matches!(cmd, Cmd::LaunchNativeEmbedded { id } if id == "aeri"));
+    }
 }
 
 /// Internal event pushed from a webview callback back onto the event loop.

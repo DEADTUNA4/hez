@@ -13,6 +13,7 @@ pub mod nav;
 pub mod paths;
 pub mod scripts;
 pub mod settings;
+pub mod updater;
 
 pub const APP_NAME: &str = "Hez";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

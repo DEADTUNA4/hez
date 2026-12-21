@@ -12,6 +12,8 @@ mod native_win;
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::path::PathBuf;
+#[cfg(target_os = "windows")]
+use std::process::Command;
 
 use tao::dpi::{LogicalSize, PhysicalPosition, PhysicalSize, Position, Size};
 use tao::event::{Event, WindowEvent};
@@ -26,6 +28,7 @@ use crate::model::{
 };
 use crate::paths::Paths;
 use crate::scripts;
+use crate::updater::{self, UpdateInfo};
 
 /// Platform-specific launch configuration supplied by the thin binaries.
 pub struct Launch {
@@ -63,6 +66,8 @@ pub enum UserEvent {
     NativeExited { id: String },
     /// Cached cookie/data folder sizes computed off the UI thread.
     DataSizesReady(HashMap<String, u64>),
+    UpdateCheckFinished(Result<Option<UpdateInfo>, String>),
+    UpdateInstallerReady(Result<PathBuf, String>),
 }
 
 /// Initial-load bookkeeping for one app: whether the app has ever loaded
@@ -126,6 +131,9 @@ struct Host {
     data_sizes: HashMap<String, u64>,
     /// Cached availability of native companion executables.
     native_available: HashMap<String, bool>,
+    update_available: Option<UpdateInfo>,
+    update_checking: bool,
+    update_download_in_progress: bool,
 }
 
 impl Host {
@@ -208,6 +216,9 @@ impl Host {
             native_detached: HashSet::new(),
             data_sizes: HashMap::new(),
             native_available,
+            update_available: None,
+            update_checking: false,
+            update_download_in_progress: false,
         })
     }
 
@@ -332,6 +343,179 @@ impl Host {
         self.emit(UiEvent::Toast {
             message: message.to_string(),
         });
+    }
+
+    fn emit_update_status(&self, status: &str, message: Option<String>) {
+        self.emit(UiEvent::UpdateStatus {
+            status: status.to_string(),
+            current_version: crate::VERSION.to_string(),
+            latest_version: self
+                .update_available
+                .as_ref()
+                .map(|update| update.version.clone()),
+            message,
+        });
+    }
+
+    fn check_for_updates(&mut self) {
+        if self.launch.platform != "windows" {
+            self.emit_update_status(
+                "unsupported",
+                Some("Updates are available for Windows only.".into()),
+            );
+            return;
+        }
+        if self.update_checking {
+            return;
+        }
+
+        self.update_checking = true;
+        self.emit_update_status("checking", Some("Checking GitHub for updates…".into()));
+        let proxy = self.proxy.clone();
+        let current_version = crate::VERSION.to_string();
+        if let Err(error) = std::thread::Builder::new()
+            .name("hez-update-check".into())
+            .spawn(move || {
+                let result = updater::check_latest(&current_version);
+                let _ = proxy.send_event(UserEvent::UpdateCheckFinished(result));
+            })
+        {
+            self.update_checking = false;
+            self.emit_update_status(
+                "error",
+                Some(format!("Could not start the update check: {error}")),
+            );
+        }
+    }
+
+    fn on_update_check_finished(&mut self, result: Result<Option<UpdateInfo>, String>) {
+        self.update_checking = false;
+        match result {
+            Ok(Some(update)) => {
+                self.update_available = Some(update);
+                self.emit_update_status(
+                    "available",
+                    Some("A new version is ready to install.".into()),
+                );
+            }
+            Ok(None) => {
+                self.update_available = None;
+                self.emit_update_status("current", Some("Hez is up to date.".into()));
+            }
+            Err(error) => self.emit_update_status("error", Some(error)),
+        }
+    }
+
+    fn download_update(&mut self) {
+        if self.launch.platform != "windows" {
+            self.emit_update_status(
+                "unsupported",
+                Some("Updates are available for Windows only.".into()),
+            );
+            return;
+        }
+        if self.update_download_in_progress {
+            return;
+        }
+        let Some(update) = self.update_available.clone() else {
+            self.emit_update_status("error", Some("Check for updates before installing.".into()));
+            return;
+        };
+
+        self.update_download_in_progress = true;
+        self.emit_update_status(
+            "downloading",
+            Some(format!("Downloading Hez {}…", update.version)),
+        );
+        let proxy = self.proxy.clone();
+        if let Err(error) = std::thread::Builder::new()
+            .name("hez-update-download".into())
+            .spawn(move || {
+                let result = updater::download_installer(&update);
+                let _ = proxy.send_event(UserEvent::UpdateInstallerReady(result));
+            })
+        {
+            self.update_download_in_progress = false;
+            self.emit_update_status(
+                "error",
+                Some(format!("Could not start the update download: {error}")),
+            );
+        }
+    }
+
+    fn on_update_installer_ready(&mut self, result: Result<PathBuf, String>) -> bool {
+        self.update_download_in_progress = false;
+        let path = match result {
+            Ok(path) => path,
+            Err(error) => {
+                self.emit_update_status("error", Some(error));
+                return false;
+            }
+        };
+
+        #[cfg(target_os = "windows")]
+        {
+            let cleanup_path = path.clone();
+            let (sender, receiver) =
+                std::sync::mpsc::sync_channel::<Option<std::process::Child>>(1);
+            if let Err(error) = std::thread::Builder::new()
+                .name("hez-update-cleanup".into())
+                .spawn(move || {
+                    if let Ok(Some(mut installer)) = receiver.recv() {
+                        let _ = installer.wait();
+                    }
+                    let _ = std::fs::remove_file(cleanup_path);
+                })
+            {
+                let _ = std::fs::remove_file(&path);
+                self.emit_update_status(
+                    "error",
+                    Some(format!("Could not prepare installer cleanup: {error}")),
+                );
+                return false;
+            }
+
+            match Command::new("msiexec.exe")
+                .arg("/i")
+                .arg(&path)
+                .args(["/passive", "/norestart"])
+                .spawn()
+            {
+                Ok(installer) => {
+                    if let Err(error) = sender.send(Some(installer)) {
+                        if let Some(mut installer) = error.0 {
+                            let _ = installer.kill();
+                            let _ = installer.wait();
+                        }
+                        let _ = std::fs::remove_file(&path);
+                        self.emit_update_status(
+                            "error",
+                            Some("Could not hand the installer to its cleanup process.".into()),
+                        );
+                        return false;
+                    }
+                    true
+                }
+                Err(error) => {
+                    let _ = sender.send(None);
+                    self.emit_update_status(
+                        "error",
+                        Some(format!("Could not launch the Windows installer: {error}")),
+                    );
+                    false
+                }
+            }
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = std::fs::remove_file(path);
+            self.emit_update_status(
+                "unsupported",
+                Some("Updates are available for Windows only.".into()),
+            );
+            false
+        }
     }
 
     fn emit_stats(&self) {
@@ -468,6 +652,7 @@ impl Host {
                 // Startup always lands on Home; no app is auto-opened.
                 self.emit_state();
                 self.emit_stats();
+                self.check_for_updates();
             }
             Cmd::Open { id } => self.open(&id),
             Cmd::Home => self.go_home(),
@@ -509,7 +694,6 @@ impl Host {
             Cmd::SetSettings { patch } => {
                 let old_zoom = self.settings.zoom_percent;
                 let old_block = self.settings.block_ads;
-                let old_embed = self.settings.native_music_embed;
                 self.settings.apply(&patch);
                 let _ = self.settings.save(&self.paths);
                 self.filters.set_enabled(self.settings.block_ads);
@@ -529,9 +713,6 @@ impl Host {
                 }
                 if self.settings.zoom_percent != old_zoom {
                     self.apply_zoom_all();
-                }
-                if self.settings.native_music_embed != old_embed {
-                    self.toast("Embed setting applies the next time Music starts.");
                 }
                 self.apply_audio_all();
                 self.emit_state();
@@ -583,6 +764,11 @@ impl Host {
             Cmd::LaunchNativeDetached { id } => {
                 self.launch_native(&id, true);
             }
+            Cmd::LaunchNativeEmbedded { id } => {
+                self.launch_native(&id, false);
+            }
+            Cmd::CheckForUpdates => self.check_for_updates(),
+            Cmd::InstallUpdate => self.download_update(),
             Cmd::Devtools { id } => {
                 #[cfg(debug_assertions)]
                 if let Some(view) = self.views.get(&id) {
@@ -664,44 +850,26 @@ impl Host {
                         id: id.to_string(),
                         name: app.name.clone(),
                         mode: "missing".into(),
-                        message: "Native Aeri (ytm-rs.exe) was not found in resources/music.".into(),
+                        message:
+                            "Native Aeri (ytm-rs.exe) was not found in resources/music.".into(),
                     });
                     self.emit_status();
                     return;
                 }
                 self.native_available.insert(id.to_string(), true);
 
-                let detached =
-                    !self.settings.native_music_embed || self.native_detached.contains(id);
-
+                let mut detached = self.native_detached.contains(id);
                 let alive = self
                     .native_apps
                     .get_mut(id)
                     .map(|n| n.is_alive())
                     .unwrap_or(false);
-                if alive {
-                    if let Some(native) = self.native_apps.get(id) {
-                        if native.detached {
-                            native.focus();
-                            self.emit(UiEvent::NativeNotice {
-                                id: id.to_string(),
-                                name: app.name.clone(),
-                                mode: "detached".into(),
-                                message: format!("{} is running in its own native window.", app.name),
-                            });
-                        } else {
-                            let (x, y, w, h) = self.physical_content_rect();
-                            native.set_bounds(x, y, w as i32, h as i32);
-                            if !self.overlay_open {
-                                native.set_visible(true);
-                                native.focus();
-                            }
-                        }
-                    }
-                } else {
+                if !alive {
                     self.native_apps.remove(id);
-                    self.launch_native(id, detached);
+                    self.native_detached.remove(id);
+                    detached = false;
                 }
+                self.launch_native(id, detached);
                 self.emit_status();
                 return;
             }
@@ -759,10 +927,58 @@ impl Host {
             return;
         };
 
-        // Close any previous instance off the UI thread so switching modes never stalls.
-        if let Some(old) = self.native_apps.remove(id) {
-            old.close_background();
+        let alive = self
+            .native_apps
+            .get_mut(id)
+            .map(|native| native.is_alive())
+            .unwrap_or(false);
+        if alive {
+            let (x, y, w, h) = self.physical_content_rect();
+            let visible = self.active.as_deref() == Some(id) && !self.overlay_open;
+            let result = self.native_apps.get_mut(id).map(|native| {
+                native.set_mode(detached, &self.window, x, y, w as i32, h as i32, visible)
+            });
+            if let Some(Err(error)) = result {
+                let message = format!("Could not change {} window mode: {error}", app.name);
+                let mode = if self
+                    .native_apps
+                    .get(id)
+                    .map(|native| native.detached)
+                    .unwrap_or(false)
+                {
+                    "detached"
+                } else {
+                    "error"
+                };
+                self.toast(&message);
+                self.emit(UiEvent::NativeNotice {
+                    id: id.to_string(),
+                    name: app.name,
+                    mode: mode.into(),
+                    message,
+                });
+                return;
+            }
+            if detached {
+                self.native_detached.insert(id.to_string());
+                self.emit(UiEvent::NativeNotice {
+                    id: id.to_string(),
+                    name: app.name.clone(),
+                    mode: "detached".into(),
+                    message: format!("{} is running in its own native window.", app.name),
+                });
+            } else {
+                self.native_detached.remove(id);
+                self.emit(UiEvent::Active {
+                    id: Some(id.to_string()),
+                    name: Some(app.name),
+                });
+            }
+            self.emit_status();
+            return;
         }
+
+        self.native_apps.remove(id);
         if detached {
             self.native_detached.insert(id.to_string());
         } else {
@@ -795,9 +1011,10 @@ impl Host {
                 std::thread::Builder::new()
                     .name("hez-native-find".into())
                     .spawn(move || {
-                        if let Some(hwnd) =
-                            native_win::find_main_window_for_pid(pid, std::time::Duration::from_secs(15))
-                        {
+                        if let Some(hwnd) = native_win::find_main_window_for_pid(
+                            pid,
+                            std::time::Duration::from_secs(15),
+                        ) {
                             let _ = proxy.send_event(UserEvent::NativeReady { id: app_id, hwnd });
                         } else {
                             let _ = proxy.send_event(UserEvent::NativeExited { id: app_id });
@@ -827,10 +1044,27 @@ impl Host {
     fn on_native_ready(&mut self, id: &str, hwnd: isize) {
         let show = self.active.as_deref() == Some(id) && !self.overlay_open;
         let (x, y, w, h) = self.physical_content_rect();
-        if let Some(native) = self.native_apps.get_mut(id) {
-            native.attach_hwnd(hwnd, &self.window, x, y, w as i32, h as i32, show);
-            if !native.detached && self.active.as_deref() == Some(id) {
-                // Tell shell to clear the loading notice so embedded HWND sits cleanly.
+        let attach_result = self.native_apps.get_mut(id).map(|native| {
+            let result = native.attach_hwnd(hwnd, &self.window, x, y, w as i32, h as i32, show);
+            (native.detached, result)
+        });
+        match attach_result {
+            Some((_, Err(error))) => {
+                let name = self
+                    .catalog
+                    .get(id)
+                    .map(|app| app.name.clone())
+                    .unwrap_or_else(|| "the app".into());
+                let message = format!("Could not embed {name} inside Hez: {error}");
+                self.toast(&message);
+                self.emit(UiEvent::NativeNotice {
+                    id: id.to_string(),
+                    name,
+                    mode: "error".into(),
+                    message,
+                });
+            }
+            Some((false, Ok(()))) if self.active.as_deref() == Some(id) => {
                 if let Some(app) = self.catalog.get(id) {
                     self.emit(UiEvent::Active {
                         id: Some(id.to_string()),
@@ -838,13 +1072,17 @@ impl Host {
                     });
                 }
             }
+            _ => {}
         }
         self.emit_status();
     }
 
     fn on_native_exited(&mut self, id: &str) {
         #[cfg(target_os = "windows")]
-        self.native_apps.remove(id);
+        if let Some(native) = self.native_apps.remove(id) {
+            native.close_background();
+        }
+        self.native_detached.remove(id);
         self.playing.remove(id);
         if self.active.as_deref() == Some(id) {
             if let Some(app) = self.catalog.get(id) {
@@ -866,6 +1104,7 @@ impl Host {
         self.paused.remove(id);
         self.playing.remove(id);
         self.titles.remove(id);
+        self.native_detached.remove(id);
         #[cfg(target_os = "windows")]
         if let Some(native) = self.native_apps.remove(id) {
             native.close_background();
@@ -1369,6 +1608,13 @@ pub fn run(launch: Launch) -> Result<(), Box<dyn Error>> {
                 UserEvent::DataSizesReady(sizes) => {
                     host.data_sizes = sizes;
                     host.emit_status();
+                }
+                UserEvent::UpdateCheckFinished(result) => host.on_update_check_finished(result),
+                UserEvent::UpdateInstallerReady(result) => {
+                    if host.on_update_installer_ready(result) {
+                        host.shutdown();
+                        *control_flow = ControlFlow::Exit;
+                    }
                 }
             },
             _ => {}
