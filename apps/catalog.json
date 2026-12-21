@@ -32,20 +32,12 @@
     },
     {
       "id": "music",
-      "name": "Music",
-      "url": "https://music.youtube.com",
-      "icon": "♪",
-      "iconUrl": "icons/music.svg",
-      "accent": "#ff4e45",
-      "lockDomain": false
-    },
-    {
-      "id": "aeri",
       "name": "Aeri",
       "url": "",
       "kind": "native",
       "nativeExe": "ytm-rs.exe",
-      "icon": "A",
+      "icon": "♪",
+      "iconUrl": "icons/music.svg",
       "accent": "#ff4e45",
       "lockDomain": false
     }

@@ -34,9 +34,13 @@ struct ReleaseAsset {
 }
 
 fn agent(timeout: Duration) -> ureq::Agent {
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .build();
     ureq::Agent::new_with_config(
         ureq::Agent::config_builder()
             .timeout_global(Some(timeout))
+            .tls_config(tls)
             .build(),
     )
 }

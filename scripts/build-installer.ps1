@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "0.0.2",
+    [string]$Version = "0.0.3",
     [string]$TargetDir,
     [string]$AeriSourceDir
 )

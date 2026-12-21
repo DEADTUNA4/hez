@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Download — Hez</title>
 <meta name="description" content="Download Hez for Windows (Setup installer or portable zip) or build from source." />
+<link rel="icon" type="image/svg+xml" href="icons/hez.svg" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -12,7 +13,7 @@
 <header class="topbar">
   <div class="nav">
     <a class="brand" href="index.html">
-      <span class="brand-mark">H</span>
+      <img class="brand-mark" src="icons/hez.svg" alt="" width="28" height="28" />
       <span>Hez</span>
     </a>
     <nav class="nav-links" aria-label="Main navigation">
@@ -38,7 +39,7 @@
       <h3>Windows Setup (.msi)</h3>
       <p>Installs Hez for your user account with Start Menu and Desktop shortcuts and clean uninstall. Includes the embedded Aeri player, YouTube Music, and uBlock Origin Lite.</p>
       <div class="btn-row">
-        <a class="btn primary" href="https://github.com/DEADTUNA4/hez/releases/latest/download/Hez-Setup-0.0.2.msi">Download Setup</a>
+        <a class="btn primary" href="https://github.com/DEADTUNA4/hez/releases/latest/download/Hez-Setup-0.0.3.msi">Download Setup</a>
       </div>
       <span class="dl-meta">No admin prompt required · Installs to %LOCALAPPDATA%\Programs\Hez</span>
     </article>
@@ -48,7 +49,7 @@
       <h3>Windows Portable (.zip)</h3>
       <p>Extract anywhere and run <code>hez.exe</code>. App cookies and data stay in the Hez application data folder.</p>
       <div class="btn-row">
-        <a class="btn" href="https://github.com/DEADTUNA4/hez/releases/latest/download/Hez-Windows-0.0.2.zip">Download .zip</a>
+        <a class="btn" href="https://github.com/DEADTUNA4/hez/releases/latest/download/Hez-Windows-0.0.3.zip">Download .zip</a>
       </div>
       <span class="dl-meta">Includes LICENSE and GPL-3.0 third-party notices</span>
     </article>
@@ -71,7 +72,7 @@
 cd hez
 .\scripts\setup.ps1
 .\scripts\package-windows.ps1
-# Optional: build Hez-Setup-0.0.2.msi (requires WiX Toolset v3)
+# Optional: build Hez-Setup-0.0.3.msi (requires WiX Toolset v3)
 .\scripts\build-installer.ps1</code></pre>
   </section>
 

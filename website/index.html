@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Hez — your apps in one window</title>
-<meta name="description" content="Hez is a small desktop shell that keeps your daily apps in one window with separate cookies, per-app volume, ad blocking, and YouTube Music." />
+<title>Hez — four apps, one calm window</title>
+<meta name="description" content="Keep YouTube, Nflix, TimStreams, and Aeri together in a lightweight desktop window with separate app profiles and quick controls." />
+<meta name="theme-color" content="#0b090a" />
+<link rel="icon" type="image/svg+xml" href="icons/hez.svg" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -12,7 +14,7 @@
 <header class="topbar">
   <div class="nav">
     <a class="brand" href="index.html">
-      <span class="brand-mark">H</span>
+      <img class="brand-mark" src="icons/hez.svg" alt="" width="28" height="28" />
       <span>Hez</span>
     </a>
     <nav class="nav-links" aria-label="Main navigation">
@@ -29,66 +31,76 @@
 <main>
   <section class="hero">
     <div class="hero-copy">
-      <span class="kicker">v0.0.2 · Windows first</span>
-      <h1>Your apps.<br />One window.</h1>
+      <span class="kicker"><span class="live-dot"></span> Hez 0.0.3 · Windows</span>
+      <h1>Your everyday apps,<br /><span>in one quieter place.</span></h1>
       <p>
-        I built Hez because I got tired of keeping YouTube, movies, and music buried in twenty
-        browser tabs. It puts them on a left sidebar like Discord, saves each app's cookies on its
-        own, blocks ads, and keeps YouTube Music in a dedicated app.
+        Four familiar apps, without the tab sprawl. Hez gives each one its own space, with quick
+        switching, quiet controls, and Aeri as your native music player.
       </p>
       <div class="cta">
-        <a class="btn primary" href="download.html">Download for Windows</a>
-        <a class="btn" href="features.html">See features</a>
+        <a class="btn primary" href="download.html">Get Hez for Windows <span aria-hidden="true">↗</span></a>
+        <a class="btn" href="https://github.com/DEADTUNA4/hez/releases" target="_blank" rel="noopener noreferrer">Explore the release</a>
       </div>
-      <p class="hero-note">Free &amp; open source · MIT license · No account, no telemetry</p>
+      <p class="hero-note">Free and open source <span>·</span> MIT licensed <span>·</span> No account required</p>
     </div>
 
-    <div class="mock" aria-hidden="true">
+    <div class="hero-showcase">
+      <div class="showcase-label"><span>ONE WINDOW</span><span>FOUR APPS</span></div>
+      <div class="mock" aria-label="Preview of Hez with YouTube, Nflix, TimStreams, and Aeri apps">
       <div class="mock-bar">
-        <span>HEZ</span>
+        <span class="mock-brand"><i>H</i> HEZ</span>
         <div class="mock-win"><span>─</span><span>□</span><span>×</span></div>
       </div>
       <div class="mock-body">
         <div class="mock-rail">
           <div class="m-ico" style="--c:#4f6ef7">⌂</div>
-          <div class="m-ico" style="--c:#e5484d">▶<span class="m-dot"></span></div>
-          <div class="m-ico" style="--c:#b8141c">N</div>
-          <div class="m-ico" style="--c:#0052ff">T</div>
-          <div class="m-ico" style="--c:#ff4e45">♪</div>
+          <div class="m-ico" style="--c:#e5484d"><img src="icons/youtube.svg" alt="" /><span class="m-dot"></span></div>
+          <div class="m-ico" style="--c:#b8141c"><img src="icons/nflix.svg" alt="" /></div>
+          <div class="m-ico" style="--c:#3378ff"><img src="icons/tim-streams.svg" alt="" /></div>
+          <div class="m-ico" style="--c:#ff4e45"><img src="icons/music.svg" alt="" /></div>
         </div>
         <div class="mock-main">
           <h4>Home</h4>
           <div class="mock-grid">
-            <div class="m-card" style="--c:#e5484d"><span class="m-tile">▶</span><div><b>YouTube</b><small>Running</small></div></div>
-            <div class="m-card" style="--c:#b8141c"><span class="m-tile">N</span><div><b>Nflix</b><small>Ready</small></div></div>
-            <div class="m-card" style="--c:#0052ff"><span class="m-tile">T</span><div><b>TimStreams</b><small>Ready</small></div></div>
-            <div class="m-card" style="--c:#ff0033"><span class="m-tile">♪</span><div><b>Music</b><small>YouTube Music</small></div></div>
+            <div class="m-card" style="--c:#e5484d"><span class="m-tile"><img src="icons/youtube.svg" alt="" /></span><div><b>YouTube</b><small>Ready</small></div></div>
+            <div class="m-card" style="--c:#b8141c"><span class="m-tile"><img src="icons/nflix.svg" alt="" /></span><div><b>Nflix</b><small>Ready</small></div></div>
+            <div class="m-card" style="--c:#3378ff"><span class="m-tile"><img src="icons/tim-streams.svg" alt="" /></span><div><b>TimStreams</b><small>Ready</small></div></div>
+            <div class="m-card" style="--c:#ff6257"><span class="m-tile"><img src="icons/music.svg" alt="" /></span><div><b>Aeri</b><small>Native music player</small></div></div>
           </div>
           <div class="mock-foot">
-            <span>Ads blocked: 412</span>
-            <span>Ad blocking: on</span>
+            <span><i class="live-dot"></i> Your apps, kept separate</span>
+            <span>Built for focus</span>
           </div>
         </div>
       </div>
+      </div>
+      <p class="showcase-caption">A small home for the apps you open every day.</p>
     </div>
   </section>
 
   <section class="strip">
-    <h2>What it actually does</h2>
+    <div class="section-intro">
+      <p class="eyebrow">A little more breathing room</p>
+      <h2>Less juggling. More getting on with it.</h2>
+    </div>
     <div class="grid">
       <article class="card accent-blue">
-        <h3>Sidebar apps, not browser tabs</h3>
-        <p>Click an icon on the left to switch. No address bar, no URL clutter, and no right-click browser menus getting in the way.</p>
+        <span class="feature-index">01 / SWITCH</span>
+        <h3>Your apps, one click away</h3>
+        <p>Move between video, streams, and music from one simple sidebar. No pile of browser tabs to sort through.</p>
       </article>
       <article class="card accent-red">
-        <h3>Red dot or auto-pause</h3>
-        <p>Keep background apps running with a small red dot on the top-right corner of the icon, or pause them automatically when you switch away.</p>
+        <span class="feature-index">02 / SEPARATE</span>
+        <h3>Each app keeps its own space</h3>
+        <p>Independent sign-ins and browsing data mean your sessions stay with the app they belong to.</p>
       </article>
       <article class="card accent-green">
-        <h3>YouTube Music, in its own app</h3>
-        <p>Music opens the official YouTube Music web app in an isolated Hez profile, with independent volume and background controls.</p>
+        <span class="feature-index">03 / LISTEN</span>
+        <h3>Aeri, already inside</h3>
+        <p>Your Aeri button opens the native YouTube Music player right in Hez. One music app, not two.</p>
       </article>
     </div>
+    <a class="text-link" href="features.html">Take a closer look at Hez <span aria-hidden="true">→</span></a>
   </section>
 </main>
 

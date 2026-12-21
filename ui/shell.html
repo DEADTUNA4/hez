@@ -962,9 +962,9 @@
     active: null,
     error: null,
     nativeNotice: null,
-    update: { status: "idle", currentVersion: "0.0.2", latestVersion: null, message: null },
+    update: { status: "idle", currentVersion: "0.0.3", latestVersion: null, message: null },
     nav: { canBack: false, canForward: false },
-    version: "0.0.2",
+    version: "0.0.3",
     paletteIndex: 0,
     settingsTab: "general",
     builtForApps: "",
@@ -1028,7 +1028,7 @@
     document.documentElement.style.setProperty("--accent", state.settings.accent || "#4f6ef7");
     document.body.classList.toggle("no-anim", state.settings.animations === false);
     document.body.classList.toggle("compact-rail", !!state.settings.compactRail);
-    $("#about-ver").textContent = "v" + (state.version || "0.0.2");
+    $("#about-ver").textContent = "v" + (state.version || "0.0.3");
   }
 
   /* ---------------- fast incremental DOM builders ---------------- */
