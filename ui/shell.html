@@ -927,7 +927,7 @@
     error: null,
     nativeNotice: null,
     nav: { canBack: false, canForward: false },
-    version: "0.1.0",
+    version: "0.0.1",
     paletteIndex: 0,
     settingsTab: "general",
     builtForApps: "",
@@ -991,7 +991,7 @@
     document.documentElement.style.setProperty("--accent", state.settings.accent || "#4f6ef7");
     document.body.classList.toggle("no-anim", state.settings.animations === false);
     document.body.classList.toggle("compact-rail", !!state.settings.compactRail);
-    $("#about-ver").textContent = "v" + (state.version || "0.1.0");
+    $("#about-ver").textContent = "v" + (state.version || "0.0.1");
   }
 
   /* ---------------- fast incremental DOM builders ---------------- */

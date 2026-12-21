@@ -15,3 +15,6 @@ Thumbs.db
 resources/extensions/ublock-origin-lite/
 resources/extensions/*.zip
 resources/music/
+website/downloads/Hez-Setup-*.msi
+website/downloads/Hez-Windows-*.zip
+*.wixpdb

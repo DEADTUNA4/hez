@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Hez" Language="1033" Version="$(var.ProductVersion)" Manufacturer="Hez"
+           UpgradeCode="B176E8EA-767B-4956-91DE-54EB27DBA13A">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Hez is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="HezIcon" SourceFile="$(var.SourceDir)\hez.exe" />
+    <Property Id="ARPPRODUCTICON" Value="HezIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/DEADTUNA4/hez" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="Hez" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ProgramMenuDir" Name="Hez" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <DirectoryRef Id="ProgramMenuDir">
+      <Component Id="StartMenuShortcut" Guid="E4BF0F5F-8153-4AD4-8FE1-1D24607B4B5F">
+        <Shortcut Id="StartMenuHez" Name="Hez" Target="[INSTALLFOLDER]hez.exe"
+                  WorkingDirectory="INSTALLFOLDER" Icon="HezIcon" />
+        <RemoveFolder Id="RemoveProgramMenuDir" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Hez\Hez" Name="installed"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="4E2B8DF0-42C5-46D4-9E1E-F11EDB0D1CB9">
+        <Shortcut Id="DesktopHez" Name="Hez" Target="[INSTALLFOLDER]hez.exe"
+                  WorkingDirectory="INSTALLFOLDER" Icon="HezIcon" />
+        <RegistryValue Root="HKCU" Key="Software\Hez\Hez" Name="desktopShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ProgramsFolder">
+      <Component Id="RemoveProgramsFolder" Guid="CFF03E72-9B72-4C04-8ED4-8A8EB04A154A">
+        <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Hez\Folders\ProgramsFolder" Name="installed"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="MainFeature" Title="Hez" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="RemoveProgramsFolder" />
+    </Feature>
+
+    <UIRef Id="WixUI_InstallDir" />
+  </Product>
+</Wix>
